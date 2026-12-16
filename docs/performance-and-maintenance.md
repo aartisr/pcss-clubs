@@ -27,6 +27,6 @@ The four built-in photos now use WebP at their original dimensions. Together the
 
 ## Release gate
 
-`.github/workflows/ci.yml` runs `npm ci --include=dev` and `npm run build` for pull requests and pushes to `main` and `staging`. The build runs type checks, registry and Puck tests, public bundle checks, and generated-page checks. The workflow uses the public npm registry and needs no corporate registry secrets. Local npm can continue using the developer's corporate registry configuration.
+`.github/workflows/ci.yml` runs `npm ci --include=dev` and `npm run build` for pull requests and pushes to `main` and `staging`. The build runs type checks, registry and Puck tests, public bundle checks, and generated-page checks. The workflow uses the public npm registry and needs no private registry secrets.
 
 Run `npm run build` before opening a pull request. CI must pass on the proposed commit. The current browser-local editor and registry still need a shared authenticated backend before edits can publish to every visitor.

@@ -27,7 +27,7 @@ Registry and Puck edits save to **the current browser**, not to a shared databas
 
 ## Run and verify
 
-Use Node.js 22. Local npm may use your corporate registry through your user-level configuration; the repository contains no private registry URL or credentials.
+Use Node.js 22. The repository uses public npm package metadata and contains no private registry URL or credentials.
 
 ```bash
 npm ci

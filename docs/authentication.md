@@ -125,6 +125,6 @@ For Vercel, keep `api/auth/*` functions deployed and set environment variables o
 
 The auth function files use `.js` suffixes in relative imports even though their source is TypeScript. Vercel emits JavaScript for its Node runtime, and native ESM does not resolve extensionless relative imports. `npm run check:functions` removes stale emitted files, recompiles the four auth entries as Node ESM, checks their relative import targets, loads each entry with Node, and exercises unconfigured, misconfigured, anonymous, origin-rejection, logout, and sign-in handoff paths. This gate catches the production `ERR_MODULE_NOT_FOUND` class of failure that a Vite-only build misses. After deployment, verify `/api/auth/session` returns JSON before testing Google sign-in; a deployed function's module-loading behavior still requires a live check.
 
-Local npm installation may use the internal corporate registry through the developer's npm configuration. The committed lockfile uses public npm package URLs so Vercel does not need corporate access.
+Local npm installation and Vercel builds use the public npm registry; no private registry access is required.
 
 Standards and platform references: [OIDC Core](https://openid.net/specs/openid-connect-core-1_0.html), [OAuth 2.0 Security Best Current Practice](https://datatracker.ietf.org/doc/html/rfc9700), [Vercel Vite](https://vercel.com/docs/frameworks/frontend/vite), [Vercel Functions](https://vercel.com/docs/functions/runtimes/node-js), [openid-client documentation](https://github.com/panva/openid-client/tree/main/docs).

@@ -28,7 +28,7 @@ feature branch → PR test deployment → staging branch + staging domain
 - The directory and club editor currently save changes in each visitor's `localStorage` (`src/context/RegistryContext.tsx`). An edit made in a browser on staging does **not** travel to production. Export it, review it, and commit the approved content to the repository, or build a shared backend before promising synchronized editing.
 - `src/data/publication.ts` currently sets `PUBLIC_CONTENT_VERIFIED = false`. Keep it false while the club records are examples. In the present build, only credits appears in the sitemap; the directory and club pages have `noindex`.
 - Canonical URLs are currently hardcoded to `https://pcssclubs.org` in the generated HTML and client metadata. That is a useful production canonical, but it is **not** a complete environment-aware search policy. Complete section 4 before exposing a staging domain.
-- `.npmrc` has only `replace-registry-host=npmjs`, so local developers can use their corporate npm registry while Vercel uses the public registry. Do not commit a corporate registry URL or token.
+- `.npmrc` has only `replace-registry-host=npmjs`, so Vercel uses the public npm registry. Do not commit a private registry URL or token.
 
 ## 3. Set up the environments
 
