@@ -14,7 +14,7 @@ Our earlier install-only diagnosis was incomplete: Vite is already a direct depe
 
 ## Recovery on Vercel
 
-1. Push the fixed commit using a GitHub account with write access to `aartisr/pcss-clubs`; the current `rraviku2_uhg` credential receives HTTP 403.
+1. Push the fixed commit using a GitHub account with write access to this repository.
 2. Redeploy that commit. Confirm no TS2688 errors appear during the four `/api/auth` function builds.
 3. Confirm `/api/auth/session` returns JSON before testing Google sign-in. If it says `configured: false`, use the [production sign-in recovery guide](./production-sign-in-recovery.md) to check the Production OIDC settings.
 

@@ -79,10 +79,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const response = await fetch('/api/auth/logout', { method: 'POST', headers: { Origin: window.location.origin }, credentials: 'same-origin' });
       if (!response.ok) throw new Error('Could not sign out');
+      const result = await response.json() as { logoutUrl?: string };
       authRevision.current += 1;
       setRecentlySignedOut(true);
       setState({ status: 'ready', configured: true, authenticated: false, canEdit: false, role: null, capabilities: noCapabilities, user: null });
-      if (window.location.pathname.startsWith('/editor/')) window.location.assign('/');
+      if (result.logoutUrl) window.location.assign(result.logoutUrl);
+      else if (window.location.pathname.startsWith('/editor/')) window.location.assign('/');
       return true;
     } catch {
       authRevision.current += 1;

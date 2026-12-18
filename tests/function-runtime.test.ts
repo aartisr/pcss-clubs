@@ -68,6 +68,14 @@ test('all four emitted auth entries load through native Node ESM', async () => {
   }
 });
 
+test('club website status function loads through native Node ESM', async () => {
+  const module = await import(pathToFileURL(path.join(emittedRoot, 'api/club-site-status.js')).href);
+  assert.equal(typeof module.GET, 'function');
+  const response: Response = await module.GET(new Request(`${origin}/api/club-site-status?clubId=unknown`));
+  assert.equal(response.status, 404);
+  assert.deepEqual(await response.json(), { available: false, status: 'unknown' });
+});
+
 test('club request function loads through native Node ESM across deployment configurations', async () => {
   const module = await import(pathToFileURL(path.join(emittedRoot, 'api/club-site-requests.js')).href);
   assert.equal(typeof module.POST, 'function');

@@ -2,6 +2,8 @@
 
 The portal uses an OpenID Connect issuer chosen at deployment time. Public pages remain readable without signing in. Puck and registry edit controls require an authorized server session. The integration uses Authorization Code with PKCE, state, and nonce; the server verifies the ID token and sets a short lived, encrypted, HttpOnly, SameSite cookie. Browser JavaScript receives a name and email for display, never provider tokens.
 
+**For central login through the shared login service, follow [Connect the portal to central login](central-login-setup.md).** The Google instructions below describe the older direct-provider setup and are also the rollback path. Set `OIDC_IDENTITY_SOURCE=direct` when following them; the shared broker uses different callbacks, subject IDs, and school-domain evidence.
+
 ## Google Workspace: `pcss2robotics@pioneercss.org`
 
 Use this path if that address is an actual Google Workspace user account that can sign in. A Google Group, alias, or shared inbox cannot necessarily sign in as that address; ask the school Workspace administrator to confirm the account type and primary sign-in email. If it is an alias, allowlist the primary address returned in the Google ID token, or use the stable `sub` identifier after verifying the account. Avoid sharing one account among many editors when individual school accounts are available.
@@ -11,6 +13,7 @@ Use this path if that address is an actual Google Workspace user account that ca
 3. For local development, copy `.env.example` to `.env.local` and set the following values, replacing the client credentials and session secret. Generate the secret with the command shown in `.env.example`. Do not commit `.env.local`.
 
    ```dotenv
+   OIDC_IDENTITY_SOURCE=direct
    OIDC_ISSUER=https://accounts.google.com
    OIDC_CLIENT_ID=YOUR_GOOGLE_WEB_CLIENT_ID
    OIDC_CLIENT_SECRET=YOUR_GOOGLE_WEB_CLIENT_SECRET

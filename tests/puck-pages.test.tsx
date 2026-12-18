@@ -16,6 +16,7 @@ import { PuckDocumentPage } from '../src/pages/PuckDocumentPage';
 import { ClubSitePage } from '../src/pages/ClubSitePage';
 import { PublicPageRenderer } from '../src/puck/PublicPageRenderer';
 import { PioneerImage } from '../src/components/PioneerImage';
+import { ClubDirectoryCard } from '../src/components/directory/ClubDirectoryCard';
 
 const pages: PageReference[] = [
   { kind: 'home' },
@@ -44,6 +45,36 @@ function makeStorage(): Storage {
 }
 
 describe('Puck is the page model for every public route', () => {
+  it('places the PCSS II Robotics website action after More Campus Clubs in the hero', () => {
+    const page: PageReference = { kind: 'club', campusSlug: 'pcss2', clubSlug: 'robotics' };
+    const html = renderToStaticMarkup(
+      <MemoryRouter initialEntries={[pagePath(page)]}>
+        <PageScope page={page}><PublicPageRenderer data={defaultData(page)} /></PageScope>
+      </MemoryRouter>
+    );
+    assert.ok(html.indexOf('Meeting Details') < html.indexOf('More Campus Clubs'));
+    assert.ok(html.indexOf('More Campus Clubs') < html.indexOf('Club website coming soon'));
+    assert.match(html, /<button[^>]*disabled=""[^>]*>Club website coming soon/);
+    assert.match(html, /This club website has not been published yet/);
+    assert.doesNotMatch(renderToStaticMarkup(
+      <MemoryRouter initialEntries={['/sites/pcss1/robotics']}>
+        <PageScope page={{ kind: 'club', campusSlug: 'pcss1', clubSlug: 'robotics' }}>
+          <PublicPageRenderer data={defaultData({ kind: 'club', campusSlug: 'pcss1', clubSlug: 'robotics' })} />
+        </PageScope>
+      </MemoryRouter>
+    ), /Club website coming soon|Club website temporarily unavailable/);
+  });
+
+  it('keeps the unpublished club website off the directory card', () => {
+    const club = INITIAL_CLUBS.find((item) => item.id === 'club-pcss2-robotics');
+    assert.ok(club);
+    const html = renderToStaticMarkup(
+      <MemoryRouter><ClubDirectoryCard club={club} campus={INITIAL_CAMPUSES.find((item) => item.slug === 'pcss2')} canSave={false} saved={false} onToggleSaved={() => {}} /></MemoryRouter>
+    );
+    assert.match(html, /View club/);
+    assert.doesNotMatch(html, /Visit club website/);
+  });
+
   it('renders a legacy saved image with its available WebP asset', () => {
     const html = renderToStaticMarkup(<PioneerImage src="/src/assets/images/club_robotics_lab_1795074334521.jpg" alt="Robotics" />);
     assert.match(html, /src="\/src\/assets\/images\/club_robotics_lab_1795074334521\.webp"/);

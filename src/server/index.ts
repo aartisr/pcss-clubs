@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { resolveTenantFromRequest } from '../middleware/tenantRouting.ts';
 import { authHandler } from './auth.ts';
 import { clubSiteRequestHandler } from './clubSiteRequests.ts';
+import { clubSiteStatusHandler } from './clubSiteStatus.ts';
 import { SECURITY_HEADERS } from './securityHeaders.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -58,6 +59,14 @@ async function startServer() {
 
   app.get('/api/tenant', (_req, res) => {
     res.json(res.locals.tenant);
+  });
+
+  app.get('/api/club-site-status', async (req, res) => {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const response = await clubSiteStatusHandler(new Request(new URL(req.originalUrl, origin)));
+    res.status(response.status);
+    response.headers.forEach((value, key) => res.setHeader(key, value));
+    res.send(await response.text());
   });
 
   app.all('/api/auth/:action', async (req, res) => {

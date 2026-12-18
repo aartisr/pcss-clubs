@@ -1,0 +1,179 @@
+# Connect individual club sites to central login
+
+This guide is for a club with its **own website and deployment**. It explains how that site signs people in through the shared login service while keeping its own member, editor, and publishing permissions. The PCSS II Robotics domain is used as an example.
+
+If a club only has a page at `/sites/<campus>/<club>` **inside this portal**, there is no new broker client to create. That page uses the portal's login and editor permissions. A directory listing or a link from the portal to an independent site does not connect the site's login; the independent site must follow the steps below.
+
+## The three roles
+
+| Component | Owns | Does not own |
+| --- | --- | --- |
+| School identity provider (for example, Google Workspace) | School account authentication | Individual club editor permissions |
+| Shared login broker | One central sign-in session, downstream client registrations, authorization codes, signed ID tokens | Club pages, team data, club editor lists |
+| Each club website | Its own host-only session, Team/member rules, editor and publishing checks | The school's upstream Google client secret |
+
+The browser goes **club → broker → school provider → broker → club**. When a user already has a broker session, another club can receive a new one-time code without asking for credentials again. This is shared sign-in, not shared application cookies or shared edit access. The broker cannot grant Puck access just because a user authenticated.
+
+## 1. Assign one client per independent site and environment
+
+Use a stable HTTPS origin for each deployed site. Confirm DNS and actual deployment hosts before provisioning.
+
+| Site and environment | Client ID | Site origin | Exact callback | Exact logout return |
+| --- | --- | --- | --- | --- |
+| Portal production | `portal-prod` | `https://pcssclubs.org` | `https://pcssclubs.org/api/auth/callback` | `https://pcssclubs.org/` |
+| PCSS II Robotics production | `robotics-prod` | `https://pcssii.robotics.pcssclubs.org` | `https://pcssii.robotics.pcssclubs.org/api/auth/callback` | `https://pcssii.robotics.pcssclubs.org/` |
+| Robotics local | `robotics-local` | `http://localhost:3000` | `http://localhost:3000/api/auth/callback` | `http://localhost:3000/` |
+| Portal local, when both run together | `portal-local` | `http://localhost:3001` | `http://localhost:3001/api/auth/callback` | `http://localhost:3001/` |
+
+These IDs are examples; the ID used in the app must equal the registered ID. Each client gets a **different generated secret**. Reuse neither the broker's Google credentials nor another club's client secret. Keep staging separate from production. Do not register changing preview URLs or wildcard callbacks.
+
+The broker's **upstream** callback (`https://auth.pcssclubs.org/callback`, or `http://localhost:4000/callback`) is registered once with the school provider for the broker. Each club's `/api/auth/callback` is registered **with the broker**, not with Google.
+
+## 2. Register the club with the broker
+
+The broker's client administration command requires `AUTH_STORAGE=postgres`, its `DATABASE_URL`, and completed migrations. Run it from the auth-service checkout with the settings for the **same environment** where the club will run:
+
+```sh
+npm run db:migrate
+npm run client:provision -- \
+  --client-id robotics-prod \
+  --display-name "PCSS II Robotics" \
+  --redirect-uri https://pcssii.robotics.pcssclubs.org/api/auth/callback \
+  --logout-uri https://pcssii.robotics.pcssclubs.org/
+```
+
+Change the ID, name, and URLs for each additional club. For a local PostgreSQL test, use the local row from the table instead. The command prints `clientSecret` **once**. Save it in that club site's server-side secret store; do not put it in Git, a `VITE_` variable, browser code, or the portal's environment. If the secret is lost, rotate it with `npm run client:rotate -- --client-id robotics-prod` and update the club deployment.
+
+If that client ID is already registered, do not run provisioning again under the same ID. Confirm its registered URLs and use its existing saved secret, or rotate the secret through the broker's CLI. The ID in the table is a suggested name, not a broker-required literal.
+
+The broker's memory store has one `robotics` fixture with `local-client-secret` and the localhost:3000 callback. It is suitable only for a single local Robotics smoke test. It cannot register more local clubs and cannot test the portal and Robotics concurrently on different ports. Use PostgreSQL and separate clients for multi-site testing. The portal's current ignored `.env.local` temporarily uses that fixture for a portal-only test; replace it with a dedicated portal client when running both apps.
+
+For a **two-site local test**, run the broker with a local PostgreSQL database, then register both clients:
+
+```sh
+npm run client:provision -- \
+  --client-id robotics-local --display-name "Robotics local" \
+  --redirect-uri http://localhost:3000/api/auth/callback \
+  --logout-uri http://localhost:3000/
+
+npm run client:provision -- \
+  --client-id portal-local --display-name "Portal local" \
+  --redirect-uri http://localhost:3001/api/auth/callback \
+  --logout-uri http://localhost:3001/
+```
+
+Save each printed secret with its matching site. Run Robotics on 3000, the portal with `PORT=3001` and `OIDC_APP_ORIGIN=http://localhost:3001`, and the broker on 4000. Update the portal's ignored `.env.local` from the temporary fixture to `OIDC_CLIENT_ID=portal-local` and the newly printed **portal** secret. After adapting Robotics code in step 5, set its local client ID to `robotics-local` and its client secret to the separately printed **Robotics** secret.
+
+## 3. Adapt the club application's sign-in code
+
+A club with no authentication code needs server-side routes equivalent to `/api/auth/start`, `/api/auth/callback`, `/api/auth/session`, and `/api/auth/logout`. The browser must never exchange codes using a client secret. The app server must:
+
+1. Read broker discovery from `${OIDC_ISSUER}/.well-known/openid-configuration`. Use the broker's `/authorize`, `/oauth/token`, and JWKS endpoints. For localhost HTTP only, configure the OIDC library to allow insecure discovery and token requests. Require HTTPS everywhere else.
+2. On sign-in, generate a fresh PKCE S256 verifier/challenge, state, and nonce; save the verifier, state, nonce, expiry, and same-site return path in an HttpOnly flow cookie or server store. Send `response_type=code`, `scope=openid profile email`, the exact registered `redirect_uri`, and the club's client ID to the broker.
+3. On callback, require matching state and an unexpired flow. Exchange the one-time code **server-side** with the verifier, club client ID, and club client secret using `client_secret_post`. Validate the ID token signature against the broker's JWKS and check issuer, audience (the club client ID), expiry, and nonce. Do not treat a decoded but unverified JWT as a login.
+4. Create the club's own encrypted, HttpOnly, host-only session cookie from the validated identity. Check that cookie and the requested permission on every protected server endpoint. Public club pages may stay public.
+5. For account switching, send `prompt=login` to the broker. Its `/authorize` rejects `prompt=select_account`.
+6. For sign-out, clear the club cookie first, then send the **browser** to `${OIDC_ISSUER}/logout?client_id=<club-id>&post_logout_redirect_uri=<exact-registered-club-root>`. A server-side fetch to broker `/logout` cannot clear the broker's browser cookie. A broker logout does not automatically clear other clubs' local cookies.
+
+The broker issues `sub`, `name` when available, and `email` plus `email_verified` when the email scope is requested. It **does not issue Google's `hd` claim**. To restrict a club to school members, check `email_verified === true` and that the email ends with `@pioneercss.org` (or the approved school domain), and consider also setting `AUTH_ALLOWED_EMAIL_DOMAINS` on the broker. Treat the broker's `sub` as a **new identifier**; old Google `sub` values in editor allowlists will not match. Prefer an explicit verified-email or broker-subject allowlist for editors. Never set an open edit policy merely to make member login work.
+
+## 4. Set the club site's environment variables
+
+For the Robotics production example, add these **server-side** values to its deployment environment after its code has been adapted:
+
+```dotenv
+OIDC_IDENTITY_SOURCE=broker
+OIDC_ISSUER=https://auth.pcssclubs.org
+OIDC_CLIENT_ID=robotics-prod
+OIDC_CLIENT_SECRET=<secret printed by robotics-prod provisioning>
+OIDC_APP_ORIGIN=https://pcssii.robotics.pcssclubs.org
+OIDC_SESSION_SECRET=<new 32-byte base64url secret for this site>
+OIDC_ALLOWED_EMAILS=<approved Robotics editor email addresses>
+OIDC_ALLOWED_SUBJECTS=<approved broker subject IDs, if used>
+OIDC_REQUIRED_EMAIL_DOMAIN=pioneercss.org
+```
+
+`OIDC_REQUIRED_EMAIL_DOMAIN` above is an **implementation requirement for the club**. Add the corresponding verified-email check to its code before using it. If a club app currently requires Google's `hd` claim, adapt that check for broker mode: broker tokens do not contain `hd`. The exact variable name can differ for another club app; the server-side check matters.
+
+Generate a separate `OIDC_SESSION_SECRET` for every site and environment:
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+```
+
+Never copy the broker's `AUTH_SESSION_SECRET` into a club. The club does not need `UPSTREAM_OIDC_CLIENT_ID` or `UPSTREAM_OIDC_CLIENT_SECRET`.
+
+## 5. Adapt an existing club application
+
+If a club application currently signs in directly to an upstream issuer, **changing environment variables alone will not connect it to the broker**. Adapt its server-side authentication, browser session handling, deployment configuration, documentation, and tests:
+
+| Area | Required change |
+| --- | --- |
+| Server configuration | Add a broker mode. Allow `http://localhost:4000` only for local development. Keep HTTPS for production. Use `client_secret_post`. |
+| OIDC discovery | For localhost broker HTTP, pass `execute: [oidc.allowInsecureRequests]` to `oidc.discovery(...)`. Keep normal HTTPS discovery in production. |
+| Sign-in start | Use `prompt=login` for “Use another account.” Keep state, nonce, PKCE, and exact callback handling. |
+| Identity and session | In broker mode, require a verified email at the configured school domain instead of `hd`. Preserve a distinct editor allowlist. Check member and editor permissions on server routes. |
+| Logout | Clear the club cookie and navigate the browser to the broker's GET `/logout` with the registered club root as `post_logout_redirect_uri`. |
+| Environment example, documentation, tests | Document broker settings and test broker tokens without `hd`, editor versus member, denied email, account switch, and full logout. |
+
+For the core school-membership condition, use the **validated** ID-token claims already returned by `openid-client`. A broker-mode check can be expressed as:
+
+```ts
+const schoolEmail = Boolean(
+  identity.emailVerified &&
+  identity.email?.toLowerCase().endsWith(`@${config.requiredEmailDomain}`)
+);
+```
+
+Add `requiredEmailDomain` to the club's configuration and read it from `OIDC_REQUIRED_EMAIL_DOMAIN`. Check it during the callback **and** when reading a stored session, so a stale cookie cannot bypass a changed policy. This check establishes school membership; editor permission still requires the separate email or broker-subject allowlist. The broker's own `AUTH_ALLOWED_EMAIL_DOMAINS` is a second boundary, not a substitute for a club's authorization checks.
+
+When building the account-switch authorization URL, send `prompt: 'login'` in broker mode. For local HTTP discovery with `openid-client` v6, the relevant call is:
+
+```ts
+const client = await oidc.discovery(
+  new URL(config.issuer), config.clientId, config.clientSecret,
+  oidc.ClientSecretPost(config.clientSecret),
+  config.issuer.startsWith('http://localhost:')
+    ? { execute: [oidc.allowInsecureRequests] }
+    : undefined
+);
+```
+
+Only allow `http://localhost` or `http://127.0.0.1` in the configuration validator. For logout, the server can return a browser destination built from the configured issuer and registered club root:
+
+```ts
+const logout = new URL('/logout', config.issuer);
+logout.searchParams.set('client_id', config.clientId);
+logout.searchParams.set('post_logout_redirect_uri', `${config.origin}/`);
+// Clear the club session cookie, then return logout.href to the browser.
+```
+
+After the club's logout POST succeeds, its React `signOut` action should call `window.location.assign(logoutUrl)`. The return URI must be registered for that exact club client. Keep the club's same-origin POST check so another site cannot trigger local logout.
+
+Retain Authorization Code, PKCE, state, and nonce checks in any existing club application. Require the intended school-membership and editor permissions on both browser sessions and protected club API routes. The portal and each club have separate session cookies and editor lists.
+
+For a two-site local test, run the club on port 3000 and this portal on port 3001. Register **both** exact local callbacks against distinct PostgreSQL broker clients. Run the broker on port 4000.
+
+## 6. Verify each club before switching production traffic
+
+1. Check broker `/health/ready`, discovery issuer, and JWKS on the target environment. A health response alone does not verify an upstream browser login.
+2. On the club site, call `/api/auth/session` before login; expect `configured: true`, `authenticated: false`. Sign in from a private browser window and verify the browser returns to that club's callback, then to the intended page.
+3. Verify a school member can see only the member content intended for that club. Verify an allowed editor can open and publish through Puck. Verify an ordinary member cannot publish even by calling the server endpoint directly. Verify an outside-domain or unverified account is denied when school membership is required.
+4. Sign in to a **second** club. The broker session should avoid a second credential prompt, but the second club must create its **own** session and apply its own permissions. Signing into one club must not grant editing in another.
+5. Check account switching, wrong or expired state, an incorrect registered callback, a reused authorization code, and sign-out. After signing out, the broker session should be gone; another club's existing local cookie may remain until that club signs out or its session expires.
+6. Run the club repository's lint, tests, and build, then deploy with its production broker client ID and secret. Keep the old direct-provider settings available for rollback; switching issuers invalidates old app sessions and requires users to sign in again.
+
+## Common failures
+
+| Symptom | Likely cause |
+| --- | --- |
+| `invalid_client_or_redirect_uri` from broker | Wrong club client ID or callback; compare scheme, host, port, path, and trailing slash with registration. |
+| `invalid_client` at token exchange | Wrong client secret, client ID/secret pair, or token auth method. The broker supports `client_secret_post`. |
+| Broker rejects account switch | Club still sends `prompt=select_account`; use `prompt=login`. |
+| Club denies every school member | Club still requires Google's `hd` claim. Check the broker's verified email domain instead. |
+| Club can log in but cannot edit | Broker subject IDs differ from Google's; update the club editor allowlist. |
+| Logout appears to work but next sign-in is automatic | Club cleared only its cookie; navigate the browser through broker GET `/logout`. |
+| Logout returns an error | The club root is missing from the broker client's registered logout URIs, or it differs by scheme/host/trailing slash. |
+| Local broker rejects HTTP issuer | Club's OIDC library still enforces HTTPS for localhost; enable its documented local-only insecure-request option. |
+
+See [portal broker setup](central-login-setup.md) and [publishing a club website link](club-website-links.md). A directory link to an independent site does not configure that site's login.

@@ -19,6 +19,7 @@ import { createDefaultPageData, type PageReference } from '../puck/pageModel';
 import { loadPageLayout, savePageLayout as persistPageLayout, resetPageLayout as clearPageLayout, transferPageLayout, removePageLayout } from '../puck/pageLayoutStore';
 import { clubHostname, createCampusRecord, createClubRecord, updateCampusRecord, updateClubRecord, validateRegistry } from '../data/registryModel';
 import { createRegistrySnapshot, parseRegistrySnapshot, type RegistrySnapshot } from '../data/registrySnapshot';
+import { refreshSeedClubDetails } from '../data/registryMigrations';
 
 const CAMPUSES_STORAGE_KEY = 'pcss_registry_campuses_v1';
 const CLUBS_STORAGE_KEY = 'pcss_registry_clubs_v1';
@@ -86,7 +87,7 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
     {
       const fallback = INITIAL_CLUBS.filter((club) => campuses.some((campus) => campus.slug === club.campusSlug));
       const saved = safeReadJson<Club[]>(CLUBS_STORAGE_KEY, fallback);
-      return Array.isArray(saved) && !validateRegistry(campuses, saved) ? saved : fallback;
+      return Array.isArray(saved) && !validateRegistry(campuses, saved) ? refreshSeedClubDetails(saved) : fallback;
     }
   );
 

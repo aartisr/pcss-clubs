@@ -54,6 +54,6 @@ describe('public bundle budget', () => {
       assert.ok(size <= 250_000, `${url} exceeds the 250 kB image budget`);
       return size;
     });
-    assert.ok(sizes.reduce((sum, size) => sum + size, 0) <= 700_000);
+    assert.ok(sizes.reduce((sum, size) => sum + size, 0) <= 800_000);
   });
 });

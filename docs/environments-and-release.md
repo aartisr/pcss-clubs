@@ -50,7 +50,7 @@ feature branch → PR test deployment → staging branch + staging domain
 
 ### Step 2 — Connect GitHub and Vercel
 
-1. Import `aartisr/pcss-clubs` into one Vercel project and connect the Git integration.
+1. Import this repository into one Vercel project and connect the Git integration.
 2. Verify **Framework Preset = Vite**, **Node.js = 22**, **Install Command = `npm ci --include=dev`**, **Build Command = `npm run build`**, **Output Directory = `dist`**. `vercel.json` declares the install command so TypeScript, tsx, and Vite client types are present even if a deployment environment sets `NODE_ENV=production` or npm omit settings. Confirm the effective values shown by Vercel and redeploy without the old dependency cache after an incomplete install.
    The build now includes `npm run check:functions`, which compiles and loads every auth function with native Node ESM resolution.
 3. Set `main` as the Production Branch. A push to `main` will then publish to the production environment; other branches create Preview deployments. [Vercel Git deployments](https://vercel.com/docs/git).

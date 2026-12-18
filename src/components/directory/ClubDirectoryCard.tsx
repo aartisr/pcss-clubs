@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Calendar } from 'lucide-react';
 import { CAMPUS_THEME_TOKENS, type Campus, type Club } from '../../data/registry';
+import { EXTERNAL_CLUB_SITES } from '../../data/externalClubSites';
+import { useClubSiteAvailability } from '../../hooks/useClubSiteAvailability';
 import { buildClubPath } from '../../middleware/tenantRouting';
 import { PioneerImage } from '../PioneerImage';
 import { SaveClubButton } from '../SaveClubButton';
@@ -15,6 +17,8 @@ type ClubDirectoryCardProps = {
 
 export function ClubDirectoryCard({ club, campus, canSave, saved, onToggleSaved }: ClubDirectoryCardProps) {
   const clubPath = buildClubPath(club.campusSlug, club.slug);
+  const externalSite = EXTERNAL_CLUB_SITES[club.id];
+  const siteStatus = useClubSiteAvailability(club.id);
   const campusTextClass = (campus && CAMPUS_THEME_TOKENS[campus.themeColor]?.textClass) || 'text-[#0B2240]';
 
   return (
@@ -39,10 +43,17 @@ export function ClubDirectoryCard({ club, campus, canSave, saved, onToggleSaved 
           </p>}
         </div>
       </div>
-      <div className="flex items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4 dark:border-[#1E3A5F] dark:bg-[#071120]">
-        <Link to={clubPath} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#0B2240] transition-colors hover:text-[#8B1E24] dark:text-[#93C5FD] dark:hover:text-[#FCA5A5]">
-          View club <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4 dark:border-[#1E3A5F] dark:bg-[#071120]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to={clubPath} className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#0B2240] transition-colors hover:text-[#8B1E24] dark:text-[#93C5FD] dark:hover:text-[#FCA5A5]">
+            View club <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+          {externalSite?.published && siteStatus === 'available' && (
+            <a href={externalSite.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[#8B1E24] underline-offset-2 hover:underline focus-visible:underline dark:text-[#FCA5A5]" aria-label={`Visit ${club.name} website (opens in new tab)`}>
+              Visit club website <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </a>
+          )}
+        </div>
         {canSave && <SaveClubButton saved={saved} onToggle={onToggleSaved} shortLabel />}
       </div>
     </article>

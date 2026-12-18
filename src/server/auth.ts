@@ -6,7 +6,7 @@ export { safeReturnTo } from '../shared/authReturn.js';
 type Identity = { sub: string; name?: string; email?: string; emailVerified?: boolean; hostedDomain?: string; issuer: string; exp: number };
 type Transaction = { verifier: string; state: string; nonce: string; returnTo: string; switching?: boolean; exp: number };
 type TransactionStore = { flows: Transaction[]; exp: number };
-type AuthConfig = { issuer: string; clientId: string; clientSecret: string; clientAuthMethod: 'post' | 'basic'; origin: string; key: Buffer; allowedSubjects: string[]; allowedEmails: string[]; requiredHostedDomain?: string; allowAll: boolean };
+type AuthConfig = { issuer: string; clientId: string; clientSecret: string; clientAuthMethod: 'post' | 'basic'; identitySource: 'direct' | 'broker'; origin: string; key: Buffer; allowedSubjects: string[]; allowedEmails: string[]; requiredHostedDomain?: string; allowAll: boolean };
 
 const SESSION_SECONDS = 8 * 60 * 60;
 const TRANSACTION_SECONDS = 5 * 60;
@@ -18,16 +18,19 @@ export function getAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig 
   if (![issuer, clientId, clientSecret, origin, secret].every(Boolean)) return null;
   const issuerUrl = new URL(issuer!);
   const originUrl = new URL(origin!);
-  if (issuerUrl.protocol !== 'https:' || (originUrl.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(originUrl.hostname)) || originUrl.origin !== originUrl.href.replace(/\/$/, '')) {
-    throw new Error('OIDC_ISSUER must use HTTPS and OIDC_APP_ORIGIN must be an origin on HTTPS or localhost.');
+  if ((issuerUrl.protocol !== 'https:' && !(issuerUrl.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(issuerUrl.hostname))) || (originUrl.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(originUrl.hostname)) || originUrl.origin !== originUrl.href.replace(/\/$/, '')) {
+    throw new Error('OIDC_ISSUER and OIDC_APP_ORIGIN must use HTTPS or localhost HTTP; OIDC_APP_ORIGIN must be an origin.');
   }
   const key = Buffer.from(secret!, 'base64url');
   if (key.length !== 32) throw new Error('OIDC_SESSION_SECRET must contain 32 random bytes encoded as base64url.');
   const clientAuthMethod = env.OIDC_CLIENT_AUTH_METHOD ?? 'post';
   if (clientAuthMethod !== 'post' && clientAuthMethod !== 'basic') throw new Error('OIDC_CLIENT_AUTH_METHOD must be post or basic.');
+  const identitySource = env.OIDC_IDENTITY_SOURCE ?? 'direct';
+  if (identitySource !== 'direct' && identitySource !== 'broker') throw new Error('OIDC_IDENTITY_SOURCE must be direct or broker.');
+  if (identitySource === 'broker' && clientAuthMethod !== 'post') throw new Error('The PCSS auth broker requires OIDC_CLIENT_AUTH_METHOD=post.');
   const requiredHostedDomain = env.OIDC_REQUIRED_HOSTED_DOMAIN?.trim().toLowerCase() || undefined;
   if (requiredHostedDomain && !/^[a-z0-9]+(?:[.-][a-z0-9]+)*\.[a-z]{2,}$/.test(requiredHostedDomain)) throw new Error('OIDC_REQUIRED_HOSTED_DOMAIN must be a domain name.');
-  return { issuer: normalizedIssuer(issuerUrl.href), clientId: clientId!, clientSecret: clientSecret!, clientAuthMethod, origin: originUrl.origin, key, allowedSubjects: cleanList(env.OIDC_ALLOWED_SUBJECTS), allowedEmails: cleanList(env.OIDC_ALLOWED_EMAILS).map((email) => email.toLowerCase()), requiredHostedDomain, allowAll: env.OIDC_EDIT_POLICY === 'authenticated' };
+  return { issuer: normalizedIssuer(issuerUrl.href), clientId: clientId!, clientSecret: clientSecret!, clientAuthMethod, identitySource, origin: originUrl.origin, key, allowedSubjects: cleanList(env.OIDC_ALLOWED_SUBJECTS), allowedEmails: cleanList(env.OIDC_ALLOWED_EMAILS).map((email) => email.toLowerCase()), requiredHostedDomain, allowAll: env.OIDC_EDIT_POLICY === 'authenticated' };
 }
 
 function seal(value: Identity | Transaction | TransactionStore, key: Buffer): string {
@@ -118,13 +121,20 @@ function signInResult(config: AuthConfig, issue: SignInIssue, returnTo = '/my', 
 }
 
 function canEdit(identity: Identity, config: AuthConfig): boolean {
-  if (config.requiredHostedDomain && identity.hostedDomain?.toLowerCase() !== config.requiredHostedDomain) return false;
+  if (!matchesSchoolDomain(identity, config)) return false;
   return config.allowAll || config.allowedSubjects.includes(identity.sub) || Boolean(identity.emailVerified && identity.email && config.allowedEmails.includes(identity.email.toLowerCase()));
+}
+
+function matchesSchoolDomain(identity: Identity, config: AuthConfig): boolean {
+  const domain = config.requiredHostedDomain;
+  if (!domain) return true;
+  if (config.identitySource === 'broker') return Boolean(identity.emailVerified && identity.email?.toLowerCase().endsWith(`@${domain}`));
+  return identity.hostedDomain?.toLowerCase() === domain;
 }
 
 function isSchoolMember(identity: Identity, config: AuthConfig): boolean {
   const domain = config.requiredHostedDomain;
-  return Boolean(domain && identity.emailVerified && identity.hostedDomain?.toLowerCase() === domain && identity.email?.toLowerCase().endsWith(`@${domain}`));
+  return Boolean(domain && identity.emailVerified && matchesSchoolDomain(identity, config) && identity.email?.toLowerCase().endsWith(`@${domain}`));
 }
 
 export function schoolMemberSession(request: Request, config: AuthConfig): { sub: string; name: string; email: string } | null {
@@ -157,6 +167,13 @@ export async function authHandler(request: Request, action: 'start' | 'callback'
     response.headers.append('Set-Cookie', setCookie(config, 'session', '', 0));
     response.headers.append('Set-Cookie', setCookie(config, 'flow', '', 0));
     response.headers.append('Set-Cookie', setCookie(config, 'choose-account', '1', 30 * 24 * 60 * 60));
+    if (config.identitySource === 'broker') {
+      const logout = new URL('/logout', config.issuer);
+      logout.searchParams.set('client_id', config.clientId);
+      logout.searchParams.set('post_logout_redirect_uri', `${config.origin}/`);
+      response.headers.set('Content-Type', 'application/json');
+      return new Response(JSON.stringify({ ok: true, logoutUrl: logout.href }), { headers: response.headers });
+    }
     return response;
   }
   if (request.method !== 'GET') return json({ error: 'Method not allowed.' }, 405);
@@ -171,12 +188,13 @@ export async function authHandler(request: Request, action: 'start' | 'callback'
   let phase = 'discovery';
   try {
     const clientAuth = config.clientAuthMethod === 'basic' ? oidc.ClientSecretBasic(config.clientSecret) : oidc.ClientSecretPost(config.clientSecret);
-    const client = await oidc.discovery(new URL(config.issuer), config.clientId, config.clientSecret, clientAuth);
+    const client = await oidc.discovery(new URL(config.issuer), config.clientId, config.clientSecret, clientAuth,
+      config.issuer.startsWith('http://') ? { execute: [oidc.allowInsecureRequests] } : undefined);
     const redirectUri = `${config.origin}/api/auth/callback`;
     if (action === 'start') {
       phase = 'authorization-request';
       const flow: Transaction = { verifier: oidc.randomPKCECodeVerifier(), state: oidc.randomState(), nonce: oidc.randomNonce(), returnTo: safeReturnTo(url.searchParams.get('returnTo')), switching: Boolean(chooseAccount && session(request, config)), exp: Date.now() + TRANSACTION_SECONDS * 1000 };
-      const authorization = oidc.buildAuthorizationUrl(client, { redirect_uri: redirectUri, scope: 'openid profile email', response_type: 'code', code_challenge: await oidc.calculatePKCECodeChallenge(flow.verifier), code_challenge_method: 'S256', state: flow.state, nonce: flow.nonce, ...(config.requiredHostedDomain ? { hd: config.requiredHostedDomain } : {}), ...(chooseAccount ? { prompt: 'select_account' } : {}) });
+      const authorization = oidc.buildAuthorizationUrl(client, { redirect_uri: redirectUri, scope: 'openid profile email', response_type: 'code', code_challenge: await oidc.calculatePKCECodeChallenge(flow.verifier), code_challenge_method: 'S256', state: flow.state, nonce: flow.nonce, ...(config.identitySource === 'direct' && config.requiredHostedDomain ? { hd: config.requiredHostedDomain } : {}), ...(chooseAccount ? { prompt: config.identitySource === 'broker' ? 'login' : 'select_account' } : {}) });
       const response = new Response(null, { status: 302, headers: { Location: authorization.href, 'Cache-Control': 'no-store' } });
       response.headers.append('Set-Cookie', flowCookie(config, [...activeFlows(request, config), flow]));
       return response;

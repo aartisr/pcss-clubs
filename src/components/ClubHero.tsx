@@ -1,8 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { PioneerImage } from './PioneerImage';
 import { safeContentUrl } from '../shared/safeContentUrl';
+import { usePageScope } from '../puck/PageScope';
+import { EXTERNAL_CLUB_SITES } from '../data/externalClubSites';
+import { useClubSiteAvailability } from '../hooks/useClubSiteAvailability';
 
 export interface ClubHeroCta {
   label: string;
@@ -78,6 +81,10 @@ export function ClubHero({
   secondaryCtaHref,
   children,
 }: ClubHeroProps) {
+  const { page } = usePageScope();
+  const externalClubId = page.kind === 'club' ? `club-${page.campusSlug}-${page.clubSlug}` : undefined;
+  const externalSite = externalClubId ? EXTERNAL_CLUB_SITES[externalClubId] : undefined;
+  const siteStatus = useClubSiteAvailability(externalClubId);
   const resolvedPrimary: ClubHeroCta | undefined =
     primaryCta ??
     (primaryCtaLabel
@@ -103,6 +110,22 @@ export function ClubHero({
 
   const secondaryButtonClass =
     'site-action inline-flex max-w-full items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-center break-words border border-white/30 text-white hover:bg-white/10 transition-colors';
+
+  const websiteAction = externalSite && (siteStatus === 'available' ? (
+    <a href={externalSite.url} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
+      Visit club website <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+      <span className="sr-only">(opens in new tab)</span>
+    </a>
+  ) : (
+    <button type="button" disabled className={`${secondaryButtonClass} cursor-not-allowed opacity-60`}>
+      {siteStatus === 'unpublished' ? 'Club website coming soon' : siteStatus === 'checking' ? 'Checking website…' : 'Club website temporarily unavailable'}
+    </button>
+  ));
+  const websiteStatusMessage = externalSite && (siteStatus === 'unpublished'
+    ? 'This club website has not been published yet.'
+    : siteStatus === 'unavailable'
+      ? 'We could not reach the club website. Please try again later.'
+      : '');
 
   if (layout === 'full') {
     return (
@@ -133,13 +156,15 @@ export function ClubHero({
             {subtitle}
           </p>
 
-          {(resolvedPrimary || resolvedSecondary) && (
+          {(resolvedPrimary || resolvedSecondary || websiteAction) && (
             <div className="mt-8 flex flex-wrap items-center gap-4">
               {resolvedPrimary && renderAction(resolvedPrimary, primaryButtonClass, true)}
               {resolvedSecondary &&
                 renderAction(resolvedSecondary, secondaryButtonClass, false)}
+              {websiteAction}
             </div>
           )}
+          {websiteStatusMessage && <p role="status" className="mt-3 text-sm text-slate-200">{websiteStatusMessage}</p>}
 
           {children}
         </div>
@@ -167,13 +192,15 @@ export function ClubHero({
             {subtitle}
           </p>
 
-          {(resolvedPrimary || resolvedSecondary) && (
+          {(resolvedPrimary || resolvedSecondary || websiteAction) && (
             <div className="mt-8 flex flex-wrap items-center gap-3">
               {resolvedPrimary && renderAction(resolvedPrimary, primaryButtonClass, true)}
               {resolvedSecondary &&
                 renderAction(resolvedSecondary, secondaryButtonClass, false)}
+              {websiteAction}
             </div>
           )}
+          {websiteStatusMessage && <p role="status" className="mt-3 text-sm text-slate-200">{websiteStatusMessage}</p>}
 
           {children}
         </div>

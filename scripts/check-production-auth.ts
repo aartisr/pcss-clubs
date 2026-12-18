@@ -12,6 +12,7 @@ export function productionAuthIssues(env: NodeJS.ProcessEnv): string[] {
   try {
     const config = getAuthConfig(env);
     if (!config || !config.origin.startsWith('https://')) return ['OIDC_APP_ORIGIN must be the HTTPS production site origin.'];
+    if (!config.issuer.startsWith('https://')) return ['OIDC_ISSUER must be the HTTPS production issuer.'];
   } catch {
     return ['Production OIDC settings are invalid. Check the issuer, app origin, session secret, and authentication method.'];
   }

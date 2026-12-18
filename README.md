@@ -23,7 +23,7 @@ The checked-in directory contains **two example campuses and eight example clubs
 
 The public pages also show a small review notice with **To Be Approved** and **In Development** labels. Set `VITE_SITE_REVIEW_STATUS` to `both` (default), `approval`, `development`, or `off` for a deployment, then rebuild and redeploy. The same setting controls the client UI and generated HTML. The notice is an editorial status; it does not change the separate publication/indexing flag. Turn off each stage only when its real-world review or development work is complete.
 
-Registry and Puck edits save to **the current browser**, not to a shared database or a deployed site. Editing requires an authorized OIDC sign-in when [authentication](docs/authentication.md) is configured; otherwise the editor stays closed. Publishing changes for everyone requires a reviewed code deployment or a future authenticated backend. `pcssclubs.org` is the configured production URL; this README does not imply the site is already live there.
+Registry and Puck edits save to **the current browser**, not to a shared database or a deployed site. Editing requires an authorized OIDC sign-in when [authentication](docs/authentication.md) is configured; otherwise the editor stays closed. The [central login setup](docs/central-login-setup.md) connects this portal to the shared login service; the [club site guide](docs/connect-club-sites-to-central-login.md) covers separately deployed sites. Publishing changes for everyone requires a reviewed code deployment or a future authenticated backend. `pcssclubs.org` is the configured production URL; this README does not imply the site is already live there.
 
 ## Run and verify
 

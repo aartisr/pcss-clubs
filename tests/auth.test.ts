@@ -45,6 +45,7 @@ test('production deployments fail before publishing when sign-in settings are mi
   assert.deepEqual(productionAuthIssues({ ...base, VERCEL_PROJECT_PRODUCTION_URL: 'pcssclubs.ai-aarti.com' }), []);
   assert.deepEqual(productionAuthIssues({ ...base, OIDC_CLIENT_ID: '' }), ['Missing Production environment variables: OIDC_CLIENT_ID.']);
   assert.match(productionAuthIssues({ ...base, OIDC_APP_ORIGIN: 'http://localhost:3000' })[0], /HTTPS production site origin/);
+  assert.match(productionAuthIssues({ ...base, OIDC_ISSUER: 'http://localhost:4000' })[0], /HTTPS production issuer/);
   assert.match(productionAuthIssues({ ...base, OIDC_SESSION_SECRET: 'weak' })[0], /invalid/);
   assert.deepEqual(productionAuthIssues({ VERCEL_ENV: 'preview' }), []);
 });
@@ -75,6 +76,62 @@ test('config requires a strong session secret and explicit editor policy', () =>
   const config = getAuthConfig({ ...base, OIDC_SESSION_SECRET: Buffer.alloc(32, 1).toString('base64url') } as NodeJS.ProcessEnv);
   assert.equal(config?.allowAll, false);
   assert.deepEqual(config?.allowedEmails, []);
+  assert.equal(getAuthConfig({ ...base, OIDC_ISSUER: 'http://localhost:4000', OIDC_IDENTITY_SOURCE: 'broker', OIDC_SESSION_SECRET: Buffer.alloc(32, 1).toString('base64url') } as NodeJS.ProcessEnv)?.identitySource, 'broker');
+  assert.throws(() => getAuthConfig({ ...base, OIDC_IDENTITY_SOURCE: 'broker', OIDC_CLIENT_AUTH_METHOD: 'basic', OIDC_SESSION_SECRET: Buffer.alloc(32, 1).toString('base64url') } as NodeJS.ProcessEnv));
+});
+
+test('broker login uses its prompt and verified email domain, and logout clears its session', async () => {
+  const originalEnv = savedOidcEnv();
+  const originalFetch = globalThis.fetch;
+  const issuer = 'http://localhost:4000';
+  const { publicKey, privateKey } = await generateKeyPair('RS256');
+  const jwk = { ...await exportJWK(publicKey), kid: 'broker-key', alg: 'RS256', use: 'sig' };
+  let nonce = '';
+  let email = 'member@pioneercss.org';
+  let verified = true;
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith('/.well-known/openid-configuration')) return Response.json({ issuer, authorization_endpoint: `${issuer}/authorize`, token_endpoint: `${issuer}/oauth/token`, jwks_uri: `${issuer}/.well-known/jwks.json`, response_types_supported: ['code'], id_token_signing_alg_values_supported: ['RS256'], token_endpoint_auth_methods_supported: ['client_secret_post'], code_challenge_methods_supported: ['S256'] });
+    if (url.endsWith('/.well-known/jwks.json')) return Response.json({ keys: [jwk] });
+    if (url.endsWith('/oauth/token')) {
+      const idToken = await new SignJWT({ nonce, email, email_verified: verified, name: 'Broker User' })
+        .setProtectedHeader({ alg: 'RS256', kid: 'broker-key' }).setIssuer(issuer).setAudience('portal').setSubject('broker-user-id').setIssuedAt().setExpirationTime('5m').sign(privateKey);
+      return Response.json({ access_token: 'test-access-token', token_type: 'Bearer', expires_in: 300, id_token: idToken });
+    }
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  clearOidcEnv();
+  Object.assign(process.env, { OIDC_IDENTITY_SOURCE: 'broker', OIDC_ISSUER: issuer, OIDC_CLIENT_ID: 'portal', OIDC_CLIENT_SECRET: 'secret', OIDC_APP_ORIGIN: 'http://localhost:3000', OIDC_SESSION_SECRET: Buffer.alloc(32, 2).toString('base64url'), OIDC_REQUIRED_HOSTED_DOMAIN: 'pioneercss.org', OIDC_ALLOWED_EMAILS: 'editor@pioneercss.org' });
+  try {
+    async function login() {
+      const start = await authHandler(new Request('http://localhost:3000/api/auth/start?chooseAccount=1'), 'start');
+      const authorization = new URL(start.headers.get('location')!);
+      assert.equal(authorization.searchParams.get('prompt'), 'login');
+      assert.equal(authorization.searchParams.has('hd'), false);
+      nonce = authorization.searchParams.get('nonce')!;
+      const flow = start.headers.getSetCookie()[0].split(';')[0];
+      return authHandler(new Request(`http://localhost:3000/api/auth/callback?code=test&state=${authorization.searchParams.get('state')}`, { headers: { Cookie: flow } }), 'callback');
+    }
+    let callback = await login();
+    assert.equal(callback.headers.get('location'), 'http://localhost:3000/');
+    const cookie = callback.headers.getSetCookie().find((value) => value.startsWith('pcss-session='))!.split(';')[0];
+    let session = await (await authHandler(new Request('http://localhost:3000/api/auth/session', { headers: { Cookie: cookie } }), 'session')).json();
+    assert.equal(session.role, 'member');
+    assert.equal(session.capabilities.requestClubSite, true);
+    email = 'editor@pioneercss.org';
+    callback = await login();
+    session = await (await authHandler(new Request('http://localhost:3000/api/auth/session', { headers: { Cookie: callback.headers.getSetCookie().find((value) => value.startsWith('pcss-session='))!.split(';')[0] } }), 'session')).json();
+    assert.equal(session.role, 'editor');
+    verified = false;
+    callback = await login();
+    assert.match(callback.headers.get('location')!, /auth=denied/);
+    const logout = await authHandler(new Request('http://localhost:3000/api/auth/logout', { method: 'POST', headers: { Origin: 'http://localhost:3000', Cookie: cookie } }), 'logout');
+    assert.equal((await logout.json()).logoutUrl, 'http://localhost:4000/logout?client_id=portal&post_logout_redirect_uri=http%3A%2F%2Flocalhost%3A3000%2F');
+    assert.equal(logout.headers.getSetCookie().some((value) => value.startsWith('pcss-session=;')), true);
+  } finally {
+    globalThis.fetch = originalFetch;
+    restoreOidcEnv(originalEnv);
+  }
 });
 
 test('logout requires same origin POST and rejects unconfigured requests', async () => {

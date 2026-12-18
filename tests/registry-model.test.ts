@@ -8,6 +8,7 @@ import { createDefaultPageData, editorPath, pageExists, pagePath } from '../src/
 import { emptyCampusDraft, emptyClubDraft } from '../src/data/registryDrafts';
 import { SCHOOL_FIELDS, CLUB_FIELDS } from '../src/components/RegistryFields';
 import { createRegistrySnapshot, parseRegistrySnapshot } from '../src/data/registrySnapshot';
+import { refreshSeedClubDetails } from '../src/data/registryMigrations';
 
 const schoolInput: Omit<Campus, 'id' | 'subdomain'> = {
   slug: 'north-campus', name: 'North Campus', shortName: 'North', city: 'North, MA',
@@ -24,6 +25,37 @@ function clubInput(campusSlug: string): Omit<Club, 'id' | 'subdomain'> {
 }
 
 describe('plug-and-play school and club records', () => {
+  it('refreshes the saved PCSS II Robotics sample while preserving edited fields', () => {
+    const current = INITIAL_CLUBS.find((club) => club.id === 'club-pcss2-robotics');
+    assert.ok(current);
+    const old: Club = {
+      ...current,
+      name: 'Saugus VEX & Autonomous Robotics',
+      shortDescription: 'Rapid CAD prototyping, PID drivetrain tuning, and autonomous sensor fusion for VEX V5 High School competitions.',
+      advisorName: 'Mr. Samuel Okafor',
+      advisorEmail: 'sokafor@pioneercss.org',
+      studentLead: 'Lucas Ferreira (Lead Programmer, ’27)',
+      meetingDays: ['Tuesday', 'Thursday'],
+      meetingTime: '3:10 PM – 5:15 PM',
+      roomNumber: 'Fab Lab 112',
+      memberCount: 31,
+      coverImage: '/src/assets/images/club_robotics_lab_1795074334521.webp',
+      openEnrollment: true,
+    };
+    assert.deepEqual(refreshSeedClubDetails([old]), [current]);
+    const customized = { ...old, name: 'My Robotics Club', coverImage: '/uploads/my-robotics-photo.jpg' };
+    const refreshed = refreshSeedClubDetails([customized]);
+    assert.equal(refreshed[0].name, customized.name);
+    assert.equal(refreshed[0].coverImage, customized.coverImage);
+    assert.equal(refreshed[0].shortDescription, current.shortDescription);
+    const previousDraft: Club = {
+      ...current,
+      advisorName: '', advisorEmail: '', studentLead: '', meetingDays: [],
+      meetingTime: '', roomNumber: '', memberCount: 0, openEnrollment: false,
+    };
+    assert.deepEqual(refreshSeedClubDetails([previousDraft]), [current]);
+  });
+
   it('resolves saved JPEG-era built-in image paths without changing custom images', () => {
     assert.equal(
       resolveBuiltInImageUrl('/src/assets/images/club_robotics_lab_1795074334521.jpg'),
