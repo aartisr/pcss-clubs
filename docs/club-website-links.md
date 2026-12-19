@@ -1,6 +1,6 @@
 # Club website links
 
-The PCSS II Robotics directory card always shows a website action beside **View club**. Its club profile shows the same action after **More Campus Clubs**. Both actions are disabled while the portal checks the website or cannot reach it. They become links to `https://pcssii.robotics.pcssclubs.org` automatically when the site responds; no portal code change is needed at launch.
+The PCSS II Robotics directory card always shows a website action beside **View club**. Its club profile shows the same action after **More Campus Clubs**. Both actions are disabled while the portal checks the website or cannot reach it. They become links to `https://pcssii.robotics.pcssclubs.org` automatically when the site responds; no portal code change is needed at launch. The link includes a temporary `sso=1` parameter so Robotics checks the broker and uses the same signed-in school account. Robotics removes that parameter from the address bar before returning to the page.
 
 ## Launch PCSS II Robotics
 

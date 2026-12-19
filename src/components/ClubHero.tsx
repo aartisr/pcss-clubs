@@ -112,7 +112,7 @@ export function ClubHero({
     'site-action inline-flex max-w-full items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-center break-words border border-white/30 text-white hover:bg-white/10 transition-colors';
 
   const websiteAction = externalSite && (siteStatus === 'available' ? (
-    <a href={externalSite.url} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
+    <a href={`${externalSite.url}/?sso=1`} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
       Visit club website <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       <span className="sr-only">(opens in new tab)</span>
     </a>

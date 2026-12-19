@@ -49,7 +49,7 @@ export function ClubDirectoryCard({ club, campus, canSave, saved, onToggleSaved 
             View club <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
           {externalSite && (siteStatus === 'available' ? (
-            <a href={externalSite.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[#8B1E24] underline-offset-2 hover:underline focus-visible:underline dark:text-[#FCA5A5]" aria-label={`Visit ${club.name} website (opens in new tab)`}>
+            <a href={`${externalSite.url}/?sso=1`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[#8B1E24] underline-offset-2 hover:underline focus-visible:underline dark:text-[#FCA5A5]" aria-label={`Visit ${club.name} website (opens in new tab)`}>
               Visit club website <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           ) : (
