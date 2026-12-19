@@ -83,7 +83,7 @@ A club with no authentication code needs server-side routes equivalent to `/api/
 3. On callback, require matching state and an unexpired flow. Exchange the one-time code **server-side** with the verifier, club client ID, and club client secret using `client_secret_post`. Validate the ID token signature against the broker's JWKS and check issuer, audience (the club client ID), expiry, and nonce. Do not treat a decoded but unverified JWT as a login.
 4. Create the club's own encrypted, HttpOnly, host-only session cookie from the validated identity. Check that cookie and the requested permission on every protected server endpoint. Public club pages may stay public.
 5. For account switching, send `prompt=login` to the broker. Its `/authorize` rejects `prompt=select_account`.
-6. For sign-out, clear the club cookie first, then send the **browser** to `${OIDC_ISSUER}/logout?client_id=<club-id>&post_logout_redirect_uri=<exact-registered-club-root>`. A server-side fetch to broker `/logout` cannot clear the broker's browser cookie. A broker logout does not automatically clear other clubs' local cookies.
+6. For **Sign out of this club**, clear only the club's session and flow cookies. Leave the broker session active so the user can move between the portal and other clubs. If you offer a separate **Sign out of shared school login** action, send the browser to the broker's registered GET `/logout` URL; a server-side fetch cannot clear the broker's browser cookie. Broker logout does not automatically clear other clubs' local cookies.
 
 The broker issues `sub`, `name` when available, and `email` plus `email_verified` when the email scope is requested. It **does not issue Google's `hd` claim**. To restrict a club to school members, check `email_verified === true` and that the email ends with `@pioneercss.org` (or the approved school domain), and consider also setting `AUTH_ALLOWED_EMAIL_DOMAINS` on the broker. Treat the broker's `sub` as a **new identifier**; old Google `sub` values in editor allowlists will not match. Prefer an explicit verified-email or broker-subject allowlist for editors. Never set an open edit policy merely to make member login work.
 
@@ -123,8 +123,9 @@ If a club application currently signs in directly to an upstream issuer, **chang
 | OIDC discovery | For localhost broker HTTP, pass `execute: [oidc.allowInsecureRequests]` to `oidc.discovery(...)`. Keep normal HTTPS discovery in production. |
 | Sign-in start | Use `prompt=login` for “Use another account.” Keep state, nonce, PKCE, and exact callback handling. |
 | Identity and session | In broker mode, require a verified email at the configured school domain instead of `hd`. Preserve a distinct editor allowlist. Check member and editor permissions on server routes. |
-| Logout | Clear the club cookie and navigate the browser to the broker's GET `/logout` with the registered club root as `post_logout_redirect_uri`. |
-| Environment example, documentation, tests | Document broker settings and test broker tokens without `hd`, editor versus member, denied email, account switch, and full logout. |
+| Sign-in transition | Keep the page inert while checking the club session and completing a silent broker check. Show one centered, labeled loading indicator over a dimmed page; release the public page on success or a bounded failure. Server routes must still enforce access. |
+| Logout | Make ordinary club sign-out local. Reserve broker GET `/logout` for a clearly separate shared sign-out action. |
+| Environment example, documentation, tests | Document broker settings and test broker tokens without `hd`, editor versus member, denied email, account switch, local sign-out, and any separate shared sign-out. |
 
 For the core school-membership condition, use the **validated** ID-token claims already returned by `openid-client`. A broker-mode check can be expressed as:
 
@@ -149,16 +150,7 @@ const client = await oidc.discovery(
 );
 ```
 
-Only allow `http://localhost` or `http://127.0.0.1` in the configuration validator. For logout, the server can return a browser destination built from the configured issuer and registered club root:
-
-```ts
-const logout = new URL('/logout', config.issuer);
-logout.searchParams.set('client_id', config.clientId);
-logout.searchParams.set('post_logout_redirect_uri', `${config.origin}/`);
-// Clear the club session cookie, then return logout.href to the browser.
-```
-
-After the club's logout POST succeeds, its React `signOut` action should call `window.location.assign(logoutUrl)`. The return URI must be registered for that exact club client. Keep the club's same-origin POST check so another site cannot trigger local logout.
+Only allow `http://localhost` or `http://127.0.0.1` in the configuration validator. An ordinary club logout POST should clear the club's cookies and return `{ "ok": true }`; the browser should refresh its local session state. Suppress automatic SSO immediately after that explicit local sign-out so the user does not sign right back in. A new portal link or explicit sign-in can start another broker check. Keep the club's same-origin POST check so another site cannot trigger local logout.
 
 Retain Authorization Code, PKCE, state, and nonce checks in any existing club application. Require the intended school-membership and editor permissions on both browser sessions and protected club API routes. The portal and each club have separate session cookies and editor lists.
 
@@ -170,8 +162,9 @@ For a two-site local test, run the club on port 3000 and this portal on port 300
 2. On the club site, call `/api/auth/session` before login; expect `configured: true`, `authenticated: false`. Sign in from a private browser window and verify the browser returns to that club's callback, then to the intended page.
 3. Verify a school member can see only the member content intended for that club. Verify an allowed editor can open and publish through Puck. Verify an ordinary member cannot publish even by calling the server endpoint directly. Verify an outside-domain or unverified account is denied when school membership is required.
 4. Open the Robotics website from the portal while signed in. The portal link requests a fresh broker check; when the browser still has a broker session, Robotics should sign in as the same school account without a second click or credential prompt. It must still create its **own** session and apply its own permissions. Repeat with an existing Robotics session for a different account to confirm the link resyncs the identity when the broker session is active. **Sign out of Robotics** now ends only its local session; return from the portal to confirm automatic sign-in works again. Sign out on Pioneer Clubs to end the shared broker session. Signing into one club must not grant editing in another.
-5. Check account switching, wrong or expired state, an incorrect registered callback, a reused authorization code, and sign-out. After signing out, the broker session should be gone; another club's existing local cookie may remain until that club signs out or its session expires.
-6. Run the club repository's lint, tests, and build, then deploy with its production broker client ID and secret. Keep the old direct-provider settings available for rollback; switching issuers invalidates old app sessions and requires users to sign in again.
+5. Check account switching, wrong or expired state, an incorrect registered callback, a reused authorization code, and local sign-out. The broker session should remain active after local club sign-out. If you add a separate shared sign-out action, verify it clears the broker session; another club's existing local cookie may remain until that club signs out or its session expires.
+6. While the site checks its session or redirects to the broker, confirm that a centered status indicator is visible and the underlying page cannot be clicked or reached with Tab or site keyboard shortcuts. Confirm the gate clears after success, a signed-out result, or a bounded failure.
+7. Run the club repository's lint, tests, and build, then deploy with its production broker client ID and secret. Keep the old direct-provider settings available for rollback; switching issuers invalidates old app sessions and requires users to sign in again.
 
 ## Common failures
 
@@ -182,8 +175,8 @@ For a two-site local test, run the club on port 3000 and this portal on port 300
 | Broker rejects account switch | Club still sends `prompt=select_account`; use `prompt=login`. |
 | Club denies every school member | Club still requires Google's `hd` claim. Check the broker's verified email domain instead. |
 | Club can log in but cannot edit | Broker subject IDs differ from Google's; update the club editor allowlist. |
-| Logout appears to work but next sign-in is automatic | Club cleared only its cookie; navigate the browser through broker GET `/logout`. |
-| Logout returns an error | The club root is missing from the broker client's registered logout URIs, or it differs by scheme/host/trailing slash. |
+| Local logout immediately signs the user back in | Suppress the club's automatic broker check after an explicit local sign-out. A later portal link or explicit sign-in can bypass that suppression. |
+| Shared logout returns an error | The club root is missing from the broker client's registered logout URIs, or it differs by scheme/host/trailing slash. |
 | Local broker rejects HTTP issuer | Club's OIDC library still enforces HTTPS for localhost; enable its documented local-only insecure-request option. |
 
 See [portal broker setup](central-login-setup.md) and [publishing a club website link](club-website-links.md). A directory link to an independent site does not configure that site's login.
