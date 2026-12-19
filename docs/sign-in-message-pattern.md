@@ -16,6 +16,10 @@ Use a persistent, compact recovery message in the page flow after the navigation
 
 The recovery message is a **contextual status rail**: the icon identifies the issue, one sentence explains it, and plainly named actions offer a next step. It moves with the page instead of covering controls. On `/my`, the same information belongs in the account entry card. Successful sign-in remains quiet; the destination itself confirms success.
 
+## Feedback while sign-in starts
+
+Pressing **Sign in** or **Switch school account** immediately shows a centered Pioneer Clubs progress card over the dimmed page. Its text distinguishes checking the local session from opening the secure school sign-in. The page cannot be used during this handoff, so a second click cannot start a competing request. The browser gets one paint before navigation begins. If the session check fails or navigation does not start, the card clears and the existing recovery message offers a retry. The session check has an eight-second timeout, and a stalled navigation returns control after 15 seconds.
+
 ## Behavior to preserve
 
 - Retry stays available when the school account check has a temporary error.
