@@ -14,12 +14,12 @@ The Support page also links approved club owners to the login service's credenti
 
 ## Preview smoke test
 
-Deploy a feature branch to Preview before changing `main`. Visit `/`, `/campus/pcss2`, `/sites/pcss2/robotics`, and `/api/club-site-status?clubId=club-pcss2-robotics` on the Preview URL. The status endpoint should currently return `{"available":false,"status":"unpublished"}`. The Robotics page should show **Club website coming soon** and the directory should show no external website link. Check the scaled Robotics image on both pages. Test `/api/auth/session`, sign-in, editor access, and sign-out on a fixed host whose callback is registered with the broker. A changing Preview URL is unsuitable for a fixed production callback.
+Deploy a feature branch to Preview before changing `main`. Visit `/`, `/campus/pcss2`, `/sites/pcss2/robotics`, and `/api/club-site-status?clubId=club-pcss2-robotics` on the Preview URL. The status endpoint returns `{"available":false,"status":"unavailable"}` until the Robotics website is reachable. Both pages should show a disabled website action in the meantime. Check the scaled Robotics image on both pages. Test `/api/auth/session`, sign-in, editor access, and sign-out on a fixed host whose callback is registered with the broker. A changing Preview URL is unsuitable for a fixed production callback.
 
-The separate Robotics website is not yet published at `https://pcssii.robotics.pcssclubs.org`. Keep `published: false` in `src/data/externalClubSites.ts` for this deploy. After that host and its `/api/health` response are verified, follow [Publishing a club website link](club-website-links.md) to enable the link in a later portal deploy.
+The Robotics website action enables itself when `https://pcssii.robotics.pcssclubs.org` serves a successful HTML homepage. Follow [Club website links](club-website-links.md) to check the destination and portal status endpoint.
 
 ## Checks completed in this workspace
 
-`npm run build` passes, including TypeScript, application tests, emitted Vercel Function imports, generated pages, and bundle/image checks. The generated `dist/sites/pcss2/robotics/index.html` and the optimized Robotics image are present. The local status endpoint returns `unpublished`.
+`npm run build` passes, including TypeScript, application tests, emitted Vercel Function imports, generated pages, and bundle/image checks. The generated `dist/sites/pcss2/robotics/index.html` and the optimized Robotics image are present. The local status endpoint returns `unavailable` while the external host cannot be reached.
 
 The Vercel project is not linked in this workspace, so its actual dashboard settings, Production environment variables, deployed routes, and broker round trip still require the Preview and Production checks above. `npm run audit:deps` could not reach the npm audit service from this environment; run the CI workflow or that command in a networked environment before release. The current club details remain sample content and public indexing is held until they are verified.

@@ -118,12 +118,10 @@ export function ClubHero({
     </a>
   ) : (
     <button type="button" disabled className={`${secondaryButtonClass} cursor-not-allowed opacity-60`}>
-      {siteStatus === 'unpublished' ? 'Club website coming soon' : siteStatus === 'checking' ? 'Checking website…' : 'Club website temporarily unavailable'}
+      {siteStatus === 'checking' ? 'Checking website…' : 'Club website unavailable'}
     </button>
   ));
-  const websiteStatusMessage = externalSite && (siteStatus === 'unpublished'
-    ? 'This club website has not been published yet.'
-    : siteStatus === 'unavailable'
+  const websiteStatusMessage = externalSite && (siteStatus === 'unavailable'
       ? 'We could not reach the club website. Please try again later.'
       : '');
 

@@ -6,7 +6,7 @@ export function useClubSiteAvailability(clubId: string | undefined): ClubSiteSta
   const site = clubId ? EXTERNAL_CLUB_SITES[clubId] : undefined;
 
   useEffect(() => {
-    if (!site?.published || !clubId) return;
+    if (!site || !clubId) return;
     const controller = new AbortController();
     setStatus('checking');
     fetch(`/api/club-site-status?clubId=${encodeURIComponent(clubId)}`, { signal: controller.signal })
@@ -16,5 +16,5 @@ export function useClubSiteAvailability(clubId: string | undefined): ClubSiteSta
     return () => controller.abort();
   }, [clubId, site]);
 
-  return site?.published ? status : 'unpublished';
+  return site ? status : 'unavailable';
 }

@@ -12,19 +12,15 @@ export async function clubSiteStatusHandler(
   const clubId = new URL(request.url).searchParams.get('clubId') || '';
   if (!Object.hasOwn(sites, clubId)) return Response.json({ available: false, status: 'unknown' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
   const site = sites[clubId];
-  if (!site.published) return Response.json({ available: false, status: 'unpublished' }, { headers: { 'Cache-Control': 'public, max-age=60' } });
-
   let available = false;
   try {
-    const response = await fetchSite(`${site.url}/api/health`, {
+    const response = await fetchSite(site.url, {
       method: 'GET',
+      redirect: 'manual',
       signal: AbortSignal.timeout(3000),
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'text/html' },
     });
-    if (response.ok) {
-      const health = await response.json() as { status?: string; app?: string };
-      available = health.status === 'ok' && health.app === site.healthApp;
-    }
+    available = response.ok && response.headers.get('content-type')?.toLowerCase().includes('text/html') === true;
   } catch {
     // DNS, TLS, timeout, and network failures all leave the link disabled.
   }

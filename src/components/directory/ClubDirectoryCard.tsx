@@ -48,11 +48,15 @@ export function ClubDirectoryCard({ club, campus, canSave, saved, onToggleSaved 
           <Link to={clubPath} className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#0B2240] transition-colors hover:text-[#8B1E24] dark:text-[#93C5FD] dark:hover:text-[#FCA5A5]">
             View club <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
-          {externalSite?.published && siteStatus === 'available' && (
+          {externalSite && (siteStatus === 'available' ? (
             <a href={externalSite.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[#8B1E24] underline-offset-2 hover:underline focus-visible:underline dark:text-[#FCA5A5]" aria-label={`Visit ${club.name} website (opens in new tab)`}>
               Visit club website <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
-          )}
+          ) : (
+            <button type="button" disabled className="inline-flex min-h-9 cursor-not-allowed items-center gap-1 whitespace-nowrap text-xs font-semibold text-[#64748B] opacity-70 dark:text-slate-400">
+              {siteStatus === 'checking' ? 'Checking club website…' : 'Club website unavailable'}
+            </button>
+          ))}
         </div>
         {canSave && <SaveClubButton saved={saved} onToggle={onToggleSaved} shortLabel />}
       </div>
