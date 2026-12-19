@@ -21,17 +21,27 @@ Use a stable HTTPS origin for each deployed site. Confirm DNS and actual deploym
 | Site and environment | Client ID | Site origin | Exact callback | Exact logout return |
 | --- | --- | --- | --- | --- |
 | Portal production | `portal-prod` | `https://pcssclubs.org` | `https://pcssclubs.org/api/auth/callback` | `https://pcssclubs.org/` |
-| PCSS II Robotics production | `robotics-prod` | `https://pcssii.robotics.pcssclubs.org` | `https://pcssii.robotics.pcssclubs.org/api/auth/callback` | `https://pcssii.robotics.pcssclubs.org/` |
+| PCSS II Robotics production | Assigned when the approved owner requests credentials | `https://pcssii.robotics.pcssclubs.org` | `https://pcssii.robotics.pcssclubs.org/api/auth/callback` | `https://pcssii.robotics.pcssclubs.org/` |
 | Robotics local | `robotics-local` | `http://localhost:3000` | `http://localhost:3000/api/auth/callback` | `http://localhost:3000/` |
 | Portal local, when both run together | `portal-local` | `http://localhost:3001` | `http://localhost:3001/api/auth/callback` | `http://localhost:3001/` |
 
-These IDs are examples; the ID used in the app must equal the registered ID. Each client gets a **different generated secret**. Reuse neither the broker's Google credentials nor another club's client secret. Keep staging separate from production. Do not register changing preview URLs or wildcard callbacks.
+The local IDs are examples; the ID used in the app must equal its registered ID. The production owner workflow assigns a unique club ID after request. Each client gets a **different generated secret**. Reuse neither the broker's Google credentials nor another club's client secret. Keep staging separate from production. Do not register changing preview URLs or wildcard callbacks.
 
 The broker's **upstream** callback (`https://auth.pcssclubs.org/callback`, or `http://localhost:4000/callback`) is registered once with the school provider for the broker. Each club's `/api/auth/callback` is registered **with the broker**, not with Google.
 
 ## 2. Register the club with the broker
 
-The broker's client administration command requires `AUTH_STORAGE=postgres`, its `DATABASE_URL`, and completed migrations. Run it from the auth-service checkout with the settings for the **same environment** where the club will run:
+**Club-owner workflow for Production:** sign in to the portal with a verified school account, then use **Support → Manage club sign-in credentials** or open `https://auth.pcssclubs.org/clubs/credentials`. Enter the club name, campus, advisor school email, exact callback, and logout URLs. A different verified school account with the separate administrator key reviews the club approval and hostname ownership in the login service's Lab. After approval, return with the same owner account and select **Create my client and show secret**. The login service assigns a client ID and shows the secret once. Store both in the club site's server-side Production environment. The owner can rotate a lost secret from the same page; the old secret remains valid for one hour.
+
+The request page shows status, but it does not send email notifications. Club owners should return to the page to check their request, and administrators should check the Lab's pending request list regularly.
+
+1. **Owner:** Request a client only after the club has an approved website hostname under `pcssclubs.org`. The callback and logout URLs must use that same HTTPS host. The request appears on the owner page as **Awaiting administrator review**.
+2. **Reviewer:** Sign in to the portal with a separate verified school account. Open the login service's `/lab`, unlock it with the Lab access key, then open **Review club-owner credential requests**. Enter the separate administrator key to see pending requests. Confirm the club and advisor through the school's process and verify control of the requested DNS and hosting configuration. Enter the request ID and check the verification box before approving. The requester cannot approve their own request.
+3. **Owner:** Return to `/clubs/credentials` with the same account. After approval, select **Create my client and show secret**, copy both values, and set them on the club site's server. The value is shown only on that response. If lost, rotate it from the same owner page and update the site within one hour.
+
+The login service retains a record binding the claimed client to the approved owner account and records review and rotation events. Changing the owner requires the site team's separate recovery process; do not share school accounts. The site's own editor list remains independent of this credential workflow.
+
+The **administrator command-line alternative** requires `AUTH_STORAGE=postgres`, its `DATABASE_URL`, and completed migrations. Run it from the auth-service checkout with the settings for the **same environment** where the club will run:
 
 ```sh
 npm run db:migrate
@@ -84,8 +94,8 @@ For the Robotics production example, add these **server-side** values to its dep
 ```dotenv
 OIDC_IDENTITY_SOURCE=broker
 OIDC_ISSUER=https://auth.pcssclubs.org
-OIDC_CLIENT_ID=robotics-prod
-OIDC_CLIENT_SECRET=<secret printed by robotics-prod provisioning>
+OIDC_CLIENT_ID=<client ID shown when the approved owner claims credentials>
+OIDC_CLIENT_SECRET=<secret shown once when the approved owner claims credentials>
 OIDC_APP_ORIGIN=https://pcssii.robotics.pcssclubs.org
 OIDC_SESSION_SECRET=<new 32-byte base64url secret for this site>
 OIDC_ALLOWED_EMAILS=<approved Robotics editor email addresses>

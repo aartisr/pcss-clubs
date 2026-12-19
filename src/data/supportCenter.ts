@@ -41,6 +41,10 @@ export const SUPPORT_TOPICS: SupportTopic[] = [
     answer: 'No. A club website request is separate from school approval. Confirm your club’s standing, advisor, and permission to publish names, images, and meeting details through the school’s normal process.',
   },
   {
+    id: 'connect-login', category: 'Club websites', question: 'How does our website use school sign-in?',
+    answer: 'After your club website is approved, use Manage club sign-in credentials on this page. Sign in with your school account and enter the exact callback and logout URLs. A site administrator verifies your club and hostname before you can claim a client ID and secret. Keep the secret on your website server only.',
+  },
+  {
     id: 'edit-page', category: 'Club websites', question: 'Who can change a club page?',
     answer: 'Editing is limited to accounts given editor access. Changes made in the editor currently save only in that browser; they are not automatically published for everyone.',
   },

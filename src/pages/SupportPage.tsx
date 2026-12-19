@@ -11,6 +11,7 @@ import { usePageMetadata } from '../hooks/usePageMetadata';
 import { AUTH_COPY } from '../data/authCopy';
 
 const helpEmail = `mailto:${CLUB_SITE_REQUEST_EMAIL}?subject=${encodeURIComponent('Pioneer Clubs support question')}`;
+const clubCredentialsUrl = `${(import.meta.env.VITE_AUTH_ORIGIN || 'https://auth.pcssclubs.org').replace(/\/$/, '')}/clubs/credentials`;
 
 export function SupportPage() {
   const auth = useAuth();
@@ -128,6 +129,15 @@ export function SupportPage() {
                 </div>}
               </div>
             </div>
+          </div>
+        </section>
+
+        <section aria-labelledby="club-login-heading" className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 sm:pb-24">
+          <div className="rounded-3xl border border-[#D6E0EA] bg-white p-6 dark:border-[#1E3A5F] dark:bg-[#0E1C33] sm:p-8">
+            <p className="site-kicker text-xs font-bold text-[#8B1E24] dark:text-[#FCA5A5]">For approved club websites</p>
+            <h2 id="club-login-heading" className="mt-3 font-display text-2xl font-bold text-[#0B2240] dark:text-white">Connect your website to school sign-in</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-7 text-[#475569] dark:text-slate-300">After your club and website host are approved, request login credentials with your school account. A site administrator verifies the club and hostname before you can claim a client ID and secret. This is separate from requesting a new website above.</p>
+            <a href={clubCredentialsUrl} className="site-action mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#0B2240] px-5 py-3 text-sm font-bold text-white dark:bg-[#8B1E24]">Manage club sign-in credentials <ArrowRight className="h-4 w-4" aria-hidden="true" /></a>
           </div>
         </section>
 

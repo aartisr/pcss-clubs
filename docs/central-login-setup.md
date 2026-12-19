@@ -120,17 +120,41 @@ There are **two Vercel projects**: the shared login service at `auth.pcssclubs.o
 
 ### B. Register this portal with the production login service
 
-Run the following **from the login service's checkout**, with its Production PostgreSQL configuration in the process environment and migrations already applied:
+This is the step that **creates** the portal's production `OIDC_CLIENT_SECRET`. You cannot make up a value: the login service generates the secret and saves its hash in its production database. The command must run from the **login service checkout**, not from this `pcss-clubs` portal checkout. The login service's production database migrations must already be applied.
+
+**Prefer the Lab UI when it is enabled:** sign in to the portal with your verified school account, open `https://auth.pcssclubs.org/lab` in the same browser, unlock it with the Lab access key, and use **Issue a client secret → Create a client**. The login service administrator must first configure a separate `AUTH_CLIENT_ADMIN_KEY` in its Vercel Production environment. The form is prefilled with `portal-prod`, `https://pcssclubs.org/api/auth/callback`, and `https://pcssclubs.org/`. Enter the administrator key, create the client, and copy the new secret immediately. If `portal-prod` already exists, use **Rotate a lost secret**; the old secret works for one hour while you update the portal. The UI runs against the deployed login service's database, so your computer does not need a direct database connection. Stored secrets cannot be revealed.
+
+**Command-line alternative:** use the steps below if the administrator UI is not enabled.
+
+Before running it, check these items:
+
+1. Install Node.js 22 and get a local checkout of the login service on the computer you will use. Mac and Windows both work.
+2. Put the login service's production `.env.prod` in the **root of that login service checkout**. It contains the production database connection and other login service settings. This file is Git-ignored, so a fresh checkout will not contain it; transfer it through a secure channel. Do not put it in the portal checkout or commit it.
+3. Make sure this computer can connect to the production PostgreSQL database. Moving from Mac to Windows may help with a computer-specific problem, but a firewall or network block can affect both computers.
+
+**Mac Terminal:** replace the example path with the folder where you checked out the login service. After `ls .env.prod`, stop if the file is missing.
 
 ```sh
-npm run client:provision -- \
-  --client-id portal-prod \
-  --display-name "Pioneer Clubs portal" \
-  --redirect-uri https://pcssclubs.org/api/auth/callback \
-  --logout-uri https://pcssclubs.org/
+cd /path/to/login-service
+ls .env.prod
+npm ci
+npm run build
+node --env-file=.env.prod dist/clients/provision.js provision --client-id portal-prod --display-name "Pioneer Clubs portal" --redirect-uri https://pcssclubs.org/api/auth/callback --logout-uri https://pcssclubs.org/
 ```
 
-The client ID is a name you choose; `portal-prod` is the example used throughout this guide. Use the **same ID** in the portal configuration below. The command generates and prints a client secret once. Store that value securely as this portal's `OIDC_CLIENT_SECRET`. If the secret is lost, rotate it in the login service and update the portal's Production variable. Do not use `portal-local`, `robotics`, or `local-client-secret` in Production. Keep the exact scheme, hostname, path, and trailing slash shown above. If the public portal uses `www` instead of the apex domain, choose that host consistently for registration, `OIDC_APP_ORIGIN`, and browser visits.
+**Windows PowerShell:** replace the example path with your login service folder. `Test-Path .env.prod` must print `True`; stop if it prints `False`.
+
+```powershell
+Set-Location "C:\path\to\login-service"
+Test-Path .env.prod
+npm ci
+npm run build
+node --env-file=.env.prod dist/clients/provision.js provision --client-id portal-prod --display-name "Pioneer Clubs portal" --redirect-uri https://pcssclubs.org/api/auth/callback --logout-uri https://pcssclubs.org/
+```
+
+The last command prints JSON containing `clientId` and `clientSecret`. Copy the **`clientSecret` value**, without quotation marks, into this portal's Vercel **Production** `OIDC_CLIENT_SECRET` variable. You may also put it in the portal's ignored `.env.prod` for local reference; Vercel does not read that file automatically. Never paste the secret into chat, commit it, or put it in a `VITE_` variable. The client ID is `portal-prod` in both the command and the portal configuration below. If the secret is lost, rotate it in the login service and update the portal's Production variable. Do not use `portal-local`, `robotics`, or `local-client-secret` in Production. Keep the exact scheme, hostname, path, and trailing slash shown above. If the public portal uses `www` instead of the apex domain, choose that host consistently for registration, `OIDC_APP_ORIGIN`, and browser visits.
+
+If provisioning reports that `portal-prod` already exists, **do not run the command again**. The existing secret cannot be read from the database; use the login service's client rotation procedure and update the portal's Vercel variable before the old secret expires.
 
 ### C. Configure this portal in Vercel
 
@@ -169,6 +193,9 @@ To roll back, restore the portal's previous direct OIDC issuer, client credentia
 
 | Symptom | Check |
 | --- | --- |
+| `Cannot find module .../pcss-clubs/dist/clients/provision.js` | The command ran in the portal checkout. Change to the **login service** checkout, confirm its `.env.prod` exists there, run `npm run build`, then retry. |
+| Production client command times out or reports `ENOTFOUND` | Check that the computer can resolve and reach the production database host. Changing operating systems does not fix a shared network or database access problem. Do not generate a standalone secret without provisioning the client. |
+| Production client command says `portal-prod` already exists | Use the login service's client rotation procedure; provisioning is for a new client. Update the portal's Vercel Production secret when rotating. |
 | Portal says sign-in is unavailable | Confirm all required `OIDC_*` values are present in the portal runtime and restart it. Check `/api/auth/session` and server logs. |
 | Broker says `invalid_client_or_redirect_uri` | Compare the portal's `OIDC_CLIENT_ID`, `OIDC_APP_ORIGIN`, and exact registered `/api/auth/callback` URI, including scheme, host, port, and path. |
 | Token exchange fails with `invalid_client` | Check that the portal holds the secret for that exact broker client and uses `client_secret_post`. Rotate a lost secret. |
