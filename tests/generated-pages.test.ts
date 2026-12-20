@@ -18,17 +18,30 @@ const paths = [
 ];
 
 describe('generated public pages', () => {
-  it('shows a styled loading shell before React replaces the static page preview', () => {
+  it('keeps an intentional loading shell until the page is ready, with a recovery path', () => {
     for (const filename of paths) {
       const html = fs.readFileSync(path.join(dist, filename), 'utf8');
       const head = html.slice(0, html.indexOf('</head>'));
       assert.match(head, /\.js-loading #root \{ display: none; \}/, filename);
       assert.match(head, /document\.documentElement\.classList\.add\('js-loading'\)/, filename);
-      assert.match(head, /document\.documentElement\.classList\.remove\('js-loading'\)/, filename);
+      assert.match(head, /document\.documentElement\.classList\.add\('js-loading-error'\)/, filename);
+      assert.match(head, /\.js-loading #app-loading \.boot-retry \{ display: none;/, filename);
+      assert.match(head, /\.js-loading\.js-loading-error #app-loading \.boot-retry \{ display: inline-flex; \}/, filename);
+      assert.match(head, /id="app-fonts"[^>]*rel="stylesheet" media="print"/, filename);
+      assert.match(head, /this\.media = 'all'/, filename);
       assert.match(head, /<link rel="stylesheet" crossorigin href="\/assets\/main-[^"]+\.css">/, filename);
       assert.ok(html.indexOf('id="app-loading"') < html.indexOf('id="root"'), filename);
-      assert.match(html, /id="app-loading" role="status" aria-label="Opening Pioneer Clubs"/, filename);
+      assert.match(html, /id="app-loading"/, filename);
+      assert.match(html, /class="boot-card" role="status" aria-live="polite"/, filename);
+      assert.match(html, /Opening your clubs/, filename);
+      assert.match(head, /title\.textContent = 'This is taking longer than expected'/, filename);
+      assert.match(html, /href="">Reload page<\/a>/, filename);
     }
+    const home = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
+    const credits = fs.readFileSync(path.join(dist, 'credits/index.html'), 'utf8');
+    assert.equal(home.match(/<style>[\s\S]*?<\/style>/)?.[0], credits.match(/<style>[\s\S]*?<\/style>/)?.[0]);
+    assert.equal(home.match(/<link id="app-fonts"[^>]+>/)?.[0], credits.match(/<link id="app-fonts"[^>]+>/)?.[0]);
+    assert.equal(home.match(/<div id="app-loading"[\s\S]*?<div id="root"/)?.[0], credits.match(/<div id="app-loading"[\s\S]*?<div id="root"/)?.[0]);
   });
 
   it('shows the configured review stage in every public HTML page before JavaScript runs', () => {

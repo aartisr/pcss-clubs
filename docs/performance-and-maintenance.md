@@ -14,6 +14,10 @@ After the runtime split, the shared Puck/site configuration chunk fell from abou
 
 The four built-in photos now use WebP at their original dimensions. Together they are about **640 kB**, down from about **3.7 MB** of JPEGs. The postbuild test checks that each referenced image exists, remains WebP, stays below 250 kB, and that the set stays below 700 kB. Hero images load eagerly at high fetch priority; directory card images load lazily.
 
+## First paint and route handoff
+
+The HTML includes a small branded loading screen that can paint before React and its route modules download. Keep its inline styles in `index.html` and `credits/index.html` aligned; generated pages inherit those shells. The initial screen stays visible until the route content commits inside the outer Suspense boundary. Removing it at the top-level React mount exposes the route fallback for a few seconds and makes the home page look unfinished. The Google Fonts stylesheet loads at low priority without blocking rendering; system fonts remain usable if that service is slow. If the app still has not opened after 12 seconds, the status text updates in its live region and a reload action appears instead of exposing the plain static search preview. These choices follow [web.dev's rendering guidance](https://web.dev/articles/critical-rendering-path/render-blocking-css) and the [W3C status-message technique](https://www.w3.org/WAI/WCAG22/Techniques/aria/ARIA22.html).
+
 ## Code boundaries
 
 - `registryModel.ts` owns domain rules. React components collect input and display errors.

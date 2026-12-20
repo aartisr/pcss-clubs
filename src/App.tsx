@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useMemo } from 'react';
+import React, { Suspense, lazy, useLayoutEffect, useMemo } from 'react';
 import { BrowserRouter, Route, Routes, useParams } from 'react-router-dom';
 import { RegistryProvider, useRegistry } from './context/RegistryContext';
 import { ThemeProvider } from './context/ThemeContext';
@@ -32,14 +32,26 @@ function CampusRoute() {
 
 function RouteLoadingFallback() {
   return (
-    <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#071120] flex flex-col">
-      <div className="h-16 bg-[#0B2240] border-b border-white/10" />
-      <div className="max-w-6xl w-full mx-auto px-6 py-12 space-y-4">
-        <div className="h-8 w-64 bg-slate-200 dark:bg-[#102A43] rounded-lg animate-pulse" />
-        <div className="h-48 w-full bg-slate-200 dark:bg-[#102A43] rounded-xl animate-pulse" />
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0B2240] dark:bg-[#071120] dark:text-white" role="status" aria-live="polite">
+      <div className="h-16 bg-[#0B2240]" />
+      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center px-6 py-16 text-center">
+        <span aria-hidden="true" className="mb-6 size-12 rounded-full border-4 border-[#DCE5EE] border-t-[#8B1E24] border-r-[#D4AF37] motion-safe:animate-spin dark:border-[#1E3A5F] dark:border-t-[#FCA5A5] dark:border-r-[#D4AF37]" />
+        <p className="text-xs font-bold uppercase tracking-[.2em] text-[#8B1E24] dark:text-[#FCA5A5]">Pioneer Clubs</p>
+        <p className="mt-3 font-display text-2xl font-bold">Opening your page</p>
+        <p className="mt-2 text-sm text-[#475569] dark:text-slate-300">Preparing this page for you.</p>
       </div>
     </div>
   );
+}
+
+function InitialRouteReady({ children }: { children: React.ReactNode }) {
+  useLayoutEffect(() => {
+    // This component commits only after the route's lazy modules have resolved.
+    document.documentElement.classList.remove('js-loading');
+    document.documentElement.classList.remove('js-loading-error');
+    document.getElementById('app-loading')?.remove();
+  }, []);
+  return children;
 }
 
 function SubdomainAwareRoot() {
@@ -59,14 +71,7 @@ function SubdomainAwareRoot() {
   }, [campusSlugs]);
 
   if (tenant.mode === 'club' && tenant.campusSlug && tenant.clubSlug) {
-    return (
-      <Suspense fallback={<RouteLoadingFallback />}>
-        <ClubSitePage
-          forcedCampusSlug={tenant.campusSlug}
-          forcedClubSlug={tenant.clubSlug}
-        />
-      </Suspense>
-    );
+    return <ClubSitePage forcedCampusSlug={tenant.campusSlug} forcedClubSlug={tenant.clubSlug} />;
   }
 
   if (tenant.mode === 'campus' && tenant.campusSlug) {
@@ -85,6 +90,7 @@ export default function App() {
         <BrowserRouter>
           <RouteScrollManager />
           <Suspense fallback={<RouteLoadingFallback />}>
+            <InitialRouteReady>
             <Routes>
               <Route path="/" element={<SubdomainAwareRoot />} />
               <Route path="/credits" element={<PuckDocumentPage page={{ kind: 'credits' }} />} />
@@ -109,6 +115,7 @@ export default function App() {
               <Route path="/editor/:tenant" element={<ProtectedEditorRoute />} />
               <Route path="*" element={<SubdomainAwareRoot />} />
             </Routes>
+            </InitialRouteReady>
           </Suspense>
         </BrowserRouter>
       </RegistryProvider>
