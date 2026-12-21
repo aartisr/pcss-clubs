@@ -2,6 +2,9 @@ import type { Data } from '@measured/puck';
 import { INITIAL_CAMPUSES, INITIAL_CLUBS, type Campus, type Club } from '../data/registry';
 import { areasFromLegacyContributors, CREDIT_PAGE_COPY, defaultCreditAreas, type EditableCreditArea, type EditableCreditPerson, type LegacyContributor } from '../data/credits';
 import { buildCampusPath, buildClubPath, buildEditorPath } from '../middleware/tenantRouting';
+import { DIRECTORY_CONTENT_DEFAULTS, emptyDirectoryClubList } from './directoryClubList';
+import { PAGE_BLOCK_TYPES } from './pageBlockTypes';
+export { PAGE_BLOCK_TYPES } from './pageBlockTypes';
 
 export type PageReference =
   | { kind: 'home' }
@@ -78,6 +81,8 @@ export function createDefaultPageData(page: PageReference, campuses: Campus[] = 
       eyebrow: 'Pioneer Charter School of Science · pcssclubs.org',
       title: 'Student Organizations Across Every Pioneer Campus',
       description: 'Explore student clubs across Pioneer campuses. Find what interests you and learn where to start.',
+      ...DIRECTORY_CONTENT_DEFAULTS,
+      clubList: emptyDirectoryClubList(),
     } }],
   };
   if (page.kind === 'campus') {
@@ -90,6 +95,8 @@ export function createDefaultPageData(page: PageReference, campuses: Campus[] = 
         eyebrow: `${campus.name} · ${campus.subdomain}`,
         title: `${campus.name} Student Clubs & Societies`,
         description: `Explore clubs and activities at ${campus.name}. Find a group that interests you and see its meeting details.`,
+        ...DIRECTORY_CONTENT_DEFAULTS,
+        clubList: emptyDirectoryClubList(),
       } }],
     };
   }
@@ -104,12 +111,6 @@ export function createDefaultPageData(page: PageReference, campuses: Campus[] = 
   throw new Error('Club defaults are generated from the club registry');
 }
 
-export const PAGE_BLOCK_TYPES = [
-  'DirectoryExperience', 'CreditsExperience', 'TextSection', 'ClubHero',
-  'AnnouncementBanner', 'MeetingScheduleCard', 'RosterAndLeadership',
-  'AchievementsTimeline', 'PhotoGallery', 'RichTextAndResources',
-] as const;
-
 const creditPersonFields = ['name', 'role', 'contribution', 'url', 'schoolName', 'schoolUrl'] as const;
 
 function validCreditPerson(person: unknown): person is EditableCreditPerson {
@@ -119,6 +120,11 @@ function validCreditPerson(person: unknown): person is EditableCreditPerson {
 
 /** Keep credits saved before contribution areas existed editable without losing any names. */
 export function normalizePageData(page: PageReference, data: Data): Data {
+  if ((page.kind === 'home' || page.kind === 'campus') && Array.isArray(data?.content)) {
+    return { ...data, content: data.content.map((entry) => entry.type === 'DirectoryExperience'
+      ? { ...entry, props: { ...DIRECTORY_CONTENT_DEFAULTS, clubList: emptyDirectoryClubList(), ...entry.props } }
+      : entry) };
+  }
   if (page.kind !== 'credits' || !Array.isArray(data?.content)) return data;
   const block = data.content.find((entry) => entry.type === 'CreditsExperience');
   if (!block) return data;

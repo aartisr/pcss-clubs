@@ -85,8 +85,8 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-      <SavedClubsProvider>
       <RegistryProvider>
+      <SavedClubsProvider>
         <BrowserRouter>
           <RouteScrollManager />
           <Suspense fallback={<RouteLoadingFallback />}>
@@ -118,8 +118,8 @@ export default function App() {
             </InitialRouteReady>
           </Suspense>
         </BrowserRouter>
-      </RegistryProvider>
       </SavedClubsProvider>
+      </RegistryProvider>
       </AuthProvider>
     </ThemeProvider>
   );

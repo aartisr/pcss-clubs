@@ -18,7 +18,7 @@ type ClubDirectoryCardProps = {
 export function ClubDirectoryCard({ club, campus, canSave, saved, onToggleSaved }: ClubDirectoryCardProps) {
   const clubPath = buildClubPath(club.campusSlug, club.slug);
   const externalSite = EXTERNAL_CLUB_SITES[club.id];
-  const siteStatus = useClubSiteAvailability(club.id);
+  const siteStatus = useClubSiteAvailability((club as typeof club & {legacyId?:string}).legacyId || club.id);
   const campusTextClass = (campus && CAMPUS_THEME_TOKENS[campus.themeColor]?.textClass) || 'text-[#0B2240]';
 
   return (

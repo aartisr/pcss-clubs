@@ -17,6 +17,7 @@ import { ClubSitePage } from '../src/pages/ClubSitePage';
 import { PublicPageRenderer } from '../src/puck/PublicPageRenderer';
 import { PioneerImage } from '../src/components/PioneerImage';
 import { ClubDirectoryCard } from '../src/components/directory/ClubDirectoryCard';
+import { arrangeDirectoryClubs } from '../src/puck/directoryClubList';
 
 const pages: PageReference[] = [
   { kind: 'home' },
@@ -45,6 +46,29 @@ function makeStorage(): Storage {
 }
 
 describe('Puck is the page model for every public route', () => {
+  it('lets Puck order and hide directory cards while keeping new registry clubs visible', () => {
+    const [first, second, third] = INITIAL_CLUBS;
+    const arranged = arrangeDirectoryClubs([first, second, third], { order: [second.id, first.id], hidden: [first.id] });
+    assert.deepEqual(arranged.map((club) => club.id), [second.id, third.id]);
+    const page: PageReference = { kind: 'home' };
+    const legacy = createDefaultPageData(page);
+    delete legacy.content[0].props.clubList;
+    delete legacy.content[0].props.directoryTitle;
+    const migrated = normalizePageData(page, legacy);
+    assert.deepEqual(migrated.content[0].props.clubList, { order: [], hidden: [] });
+    assert.equal(migrated.content[0].props.directoryTitle, 'Club Directory');
+  });
+
+  it('renders editable directory copy and hides a club through its Puck list', () => {
+    const page: PageReference = { kind: 'home' };
+    const data = structuredClone(defaultData(page));
+    data.content[0].props.directoryTitle = 'Find your team';
+    data.content[0].props.emptyTitle = 'Try another search';
+    data.content[0].props.clubList = { order: [], hidden: [INITIAL_CLUBS[0].id] };
+    const html = renderToStaticMarkup(<MemoryRouter><ThemeProvider><RegistryProvider><PageScope page={page}><Render config={puckConfig} data={data} /></PageScope></RegistryProvider></ThemeProvider></MemoryRouter>);
+    assert.match(html, /Find your team/);
+    assert.doesNotMatch(html, new RegExp(`href="/sites/${INITIAL_CLUBS[0].campusSlug}/${INITIAL_CLUBS[0].slug}"`));
+  });
   it('places the PCSS II Robotics website action after More Campus Clubs in the hero', () => {
     const page: PageReference = { kind: 'club', campusSlug: 'pcss2', clubSlug: 'robotics' };
     const html = renderToStaticMarkup(

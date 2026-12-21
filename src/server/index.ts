@@ -6,6 +6,8 @@ import { authHandler } from './auth.ts';
 import { clubSiteRequestHandler } from './clubSiteRequests.ts';
 import { clubSiteStatusHandler } from './clubSiteStatus.ts';
 import { SECURITY_HEADERS } from './securityHeaders.ts';
+import { registryHandler } from './registryApi.ts';
+import { layoutHandler } from './layoutApi.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,6 +24,10 @@ async function startServer() {
     const localEmailEnv = loadEnv('development', process.cwd(), 'BREVO_');
     for (const [key, value] of Object.entries(localEmailEnv)) process.env[key] ??= value;
     for (const key of ['EMAIL_PROVIDER', 'CLUB_SITE_REQUEST_RECIPIENT']) {
+      const value = loadEnv('development', process.cwd(), key)[key];
+      if (value) process.env[key] ??= value;
+    }
+    for (const key of ['DATABASE_URL', 'DATABASE_URL_DIRECT', 'OIDC_REGISTRY_ADMIN_SUBJECTS']) {
       const value = loadEnv('development', process.cwd(), key)[key];
       if (value) process.env[key] ??= value;
     }
@@ -59,6 +65,23 @@ async function startServer() {
 
   app.get('/api/tenant', (_req, res) => {
     res.json(res.locals.tenant);
+  });
+
+  app.all('/api/registry', express.text({ type: '*/*', limit: '550kb' }), async (req, res) => {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(req.headers)) if (typeof value === 'string') headers.set(key, value);
+    const response = await registryHandler(new Request(new URL(req.originalUrl, origin), { method: req.method, headers, ...(req.method === 'POST' ? { body: typeof req.body === 'string' ? req.body : '' } : {}) }));
+    res.status(response.status);
+    response.headers.forEach((value, key) => res.setHeader(key, value));
+    res.send(await response.text());
+  });
+  app.all('/api/registry-layout', express.text({ type: '*/*', limit: '300kb' }), async (req, res) => {
+    const origin = `${req.protocol}://${req.get('host')}`;
+    const headers = new Headers();
+    for (const [key, value] of Object.entries(req.headers)) if (typeof value === 'string') headers.set(key, value);
+    const response = await layoutHandler(new Request(new URL(req.originalUrl, origin), { method:req.method, headers, ...(['PUT','DELETE','POST'].includes(req.method) ? {body:typeof req.body==='string'?req.body:''}:{}) }));
+    res.status(response.status); response.headers.forEach((value,key) => res.setHeader(key,value)); res.send(await response.text());
   });
 
   app.get('/api/club-site-status', async (req, res) => {

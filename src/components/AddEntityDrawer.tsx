@@ -16,6 +16,8 @@ import { campusHostname, clubHostname, normalizeSlug } from '../data/registryMod
 import { emptyCampusDraft, emptyClubDraft, type CampusDraft, type ClubDraft } from '../data/registryDrafts';
 import { RegistryFields } from './RegistryFields';
 import { ManageRegistryPanel } from './ManageRegistryPanel';
+import { fetchRegistry, sendRegistryCommand } from '../data/registryApi';
+import { migrateBrowserLayouts } from '../data/migrateBrowserLayouts';
 
 interface AddEntityDrawerProps {
   open: boolean;
@@ -43,6 +45,9 @@ export function AddEntityDrawer({
     associateClubWithCampus,
     exportRegistrySnapshot,
     importRegistrySnapshot,
+    databaseMode,
+    registryComplete,
+    refreshFromServer,
   } = useRegistry();
 
   const [mode, setMode] = useState<'club' | 'campus' | 'associate' | 'manage'>(initialTab);
@@ -85,31 +90,40 @@ export function AddEntityDrawer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [open, onClose]);
 
-  if (!open) return null;
+  useEffect(() => { if (open && databaseMode && !registryComplete) void refreshFromServer().catch(() => {}); }, [open,databaseMode,registryComplete,refreshFromServer]);
 
-  const handleSubmitCampus = (e: React.FormEvent) => {
+  if (!open) return null;
+  if (databaseMode && !registryComplete) return <div role="status" className="fixed inset-0 z-50 grid place-items-center bg-[#0B2240]/55 text-white">Loading editor records…</div>;
+
+  const handleSubmitCampus = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
-      const created = addCampus(campusDraft);
+      const created = databaseMode
+        ? await sendRegistryCommand<{ slug: string }>({ action:'createSchool', input:campusDraft })
+        : addCampus(campusDraft);
+      if (databaseMode) await refreshFromServer();
       setCampusDraft(emptyCampusDraft());
       onCreatedCampus?.(created.slug);
       onClose();
     } catch (error) { setError(error instanceof Error ? error.message : 'Could not add school.'); }
   };
 
-  const handleSubmitClub = (e: React.FormEvent) => {
+  const handleSubmitClub = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     try {
-      const created = addClub(clubDraft);
+      const created = databaseMode
+        ? await sendRegistryCommand<Club>({ action:'createClub', input:clubDraft })
+        : addClub(clubDraft);
+      if (databaseMode) await refreshFromServer();
       setClubDraft(emptyClubDraft(created.campusSlug));
       onCreatedClub?.(created.campusSlug, created.slug, created);
       onClose();
     } catch (error) { setError(error instanceof Error ? error.message : 'Could not add club.'); }
   };
 
-  const handleAssociateClub = (e: React.FormEvent) => {
+  const handleAssociateClub = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
@@ -119,7 +133,13 @@ export function AddEntityDrawer({
       return;
     }
 
-    const result = associateClubWithCampus(sourceClubId, targetCampusSlug, associateMode);
+    let result: Club | null;
+    try {
+      result = databaseMode
+        ? await sendRegistryCommand<Club>({ action:associateMode === 'clone' ? 'cloneClub' : 'moveClub', id:sourceClubId, targetCampusSlug, version:(clubs.find((item) => item.id === sourceClubId) as Club & {version?:number})?.version })
+        : associateClubWithCampus(sourceClubId, targetCampusSlug, associateMode);
+      if (databaseMode) await refreshFromServer();
+    } catch (error) { setError(error instanceof Error ? error.message : 'Could not move or clone club.'); return; }
     if (!result) {
       setError(
         'Cannot associate: a club with the same subdomain slug already exists at that campus.'
@@ -145,11 +165,24 @@ export function AddEntityDrawer({
     URL.revokeObjectURL(url);
   };
 
-  const handleImportSnapshot = () => {
+  const handleImportSnapshot = async () => {
     setError('');
     setSuccessMsg('');
     if (!importJson.trim()) {
       setError('Paste a valid registry JSON payload first.');
+      return;
+    }
+    if (databaseMode) {
+      try {
+        const dryRun = await sendRegistryCommand<{schools:number;clubs:number;conflicts:string[];revision:number}>({action:'import',snapshot:importJson,dryRun:true});
+        if (dryRun.conflicts.length) { setError(dryRun.conflicts.slice(0,3).join(' ')); return; }
+        if (!window.confirm(`Import ${dryRun.schools} schools and ${dryRun.clubs} clubs as drafts into the shared directory?`)) return;
+        const current = await fetchRegistry();
+        await sendRegistryCommand({action:'import',snapshot:importJson,dryRun:false,expectedRevision:current.revision});
+        await refreshFromServer();
+        setImportJson('');
+        setSuccessMsg(`Imported ${dryRun.clubs} draft clubs into the shared directory.`);
+      } catch (error) { setError(error instanceof Error ? error.message : 'Import failed.'); }
       return;
     }
     const res = importRegistrySnapshot(importJson);
@@ -159,6 +192,14 @@ export function AddEntityDrawer({
     }
     setImportJson('');
     setSuccessMsg(`Imported registry cleanly (${res.count} clubs active).`);
+  };
+  const handleMigrateLayouts = async () => {
+    if (!window.confirm('Copy valid layouts from this browser to empty shared draft pages? Existing shared layouts will be skipped.')) return;
+    try {
+      const result=await migrateBrowserLayouts(campuses,clubs);
+      setSuccessMsg(`Copied ${result.imported} draft layouts; skipped ${result.skipped}.`);
+      setError('');
+    } catch (error) { setError(error instanceof Error?error.message:'Could not copy browser layouts.'); }
   };
 
   return (
@@ -179,7 +220,7 @@ export function AddEntityDrawer({
               Manage clubs and schools
             </h2>
             <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5">
-              Add and manage schools and clubs in this browser
+              {databaseMode ? 'Add and manage schools and clubs in the shared directory' : 'Add and manage schools and clubs in this browser'}
             </p>
           </div>
           <button
@@ -372,7 +413,7 @@ export function AddEntityDrawer({
                 <div className="flex items-center justify-between gap-2">
                   <div>
                     <h3 className="font-display text-sm font-bold text-[#0B2240] dark:text-white">
-                      Back up local data
+                      {databaseMode?'Transfer registry data':'Back up local data'}
                     </h3>
                     <p className="text-xs text-[#64748B] dark:text-slate-400">
                       Export or import an entire schools &amp; clubs snapshot.
@@ -403,6 +444,7 @@ export function AddEntityDrawer({
                   <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Import Registry JSON</span>
                 </button>
+                {databaseMode && <button type="button" onClick={() => void handleMigrateLayouts()} className="ml-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#0B2240] text-[#0B2240] dark:text-white">Copy browser layouts as drafts</button>}
               </div>
             </div>
           )}
@@ -424,7 +466,7 @@ export function AddEntityDrawer({
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#8B1E24] text-white hover:bg-[#A61C24] transition-colors"
             >
               {mode === 'club' ? <Plus className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
-              <span>{mode === 'club' ? 'Add Club Locally' : 'Add School Locally'}</span>
+              <span>{mode === 'club' ? 'Add Club' : 'Add School'}</span>
             </button>
           )}
         </div>

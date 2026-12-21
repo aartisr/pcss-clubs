@@ -144,6 +144,15 @@ export function schoolMemberSession(request: Request, config: AuthConfig): { sub
     : null;
 }
 
+export function editorSession(request: Request): { sub: string; email?: string; admin: boolean } | null {
+  const config = getAuthConfig();
+  if (!config) return null;
+  const identity = session(request, config);
+  if (!identity || !canEdit(identity, config)) return null;
+  const admins = cleanList(process.env.OIDC_REGISTRY_ADMIN_SUBJECTS);
+  return { sub: identity.sub, email: identity.email, admin: admins.includes(identity.sub) };
+}
+
 function session(request: Request, config: AuthConfig): Identity | null {
   const identity = open<Identity>(cookieValue(request, cookieName(config, 'session')), config.key);
   return identity && normalizedIssuer(identity.issuer) === config.issuer && (canEdit(identity, config) || isSchoolMember(identity, config)) ? identity : null;

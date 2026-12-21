@@ -9,6 +9,6 @@
     "outDir": "tmp/function-esm",
     "types": ["node"]
   },
-  "include": ["api/auth/*.ts", "api/club-site-requests.ts", "api/club-site-status.ts", "src/server/auth.ts", "src/server/clubSiteRequests.ts", "src/server/clubSiteStatus.ts", "src/server/email/*.ts", "src/shared/authReturn.ts", "src/data/registry.ts", "src/data/externalClubSites.ts", "src/data/supportCenter.ts"],
+  "include": ["api/auth/*.ts", "api/club-site-requests.ts", "api/club-site-status.ts", "api/registry.ts", "api/registry-layout.ts", "src/server/auth.ts", "src/server/clubSiteRequests.ts", "src/server/clubSiteStatus.ts", "src/server/registryApi.ts", "src/server/layoutApi.ts", "src/server/registryDb.ts", "src/server/registryPort.ts", "src/server/registryService.ts", "src/server/email/*.ts", "src/shared/authReturn.ts", "src/data/registry.ts", "src/data/registryModel.ts", "src/data/registrySnapshot.ts", "src/puck/pageBlockTypes.ts", "src/middleware/tenantRouting.ts", "src/data/externalClubSites.ts", "src/data/supportCenter.ts"],
   "exclude": ["dist", "tmp"]
 }

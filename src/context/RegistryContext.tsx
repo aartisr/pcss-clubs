@@ -4,6 +4,7 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { Data } from '@measured/puck';
@@ -17,22 +18,15 @@ import {
 } from '../data/registry';
 import { createDefaultPageData, type PageReference } from '../puck/pageModel';
 import { loadPageLayout, savePageLayout as persistPageLayout, resetPageLayout as clearPageLayout, transferPageLayout, removePageLayout } from '../puck/pageLayoutStore';
-import { clubHostname, createCampusRecord, createClubRecord, updateCampusRecord, updateClubRecord, validateRegistry } from '../data/registryModel';
+import { clubHostname, createCampusRecord, createClubRecord, updateCampusRecord, updateClubRecord } from '../data/registryModel';
 import { createRegistrySnapshot, parseRegistrySnapshot, type RegistrySnapshot } from '../data/registrySnapshot';
-import { refreshSeedClubDetails } from '../data/registryMigrations';
-
-const CAMPUSES_STORAGE_KEY = 'pcss_registry_campuses_v1';
-const CLUBS_STORAGE_KEY = 'pcss_registry_clubs_v1';
-
-function browserStorage(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
-}
+import { DATABASE_REGISTRY, fetchRegistry, fetchRegistryBootstrap } from '../data/registryApi';
+import { browserStorage, readBrowserCampuses, readBrowserClubs, writeBrowserCampuses, writeBrowserClubs } from '../data/registryBrowserStorage';
 
 interface RegistryContextValue {
+  databaseMode: boolean;
+  registryComplete: boolean;
+  refreshFromServer: () => Promise<void>;
   campuses: Campus[];
   clubs: Club[];
   campusMap: Map<string, Campus>;
@@ -50,68 +44,77 @@ interface RegistryContextValue {
   ) => Club | null;
   getCampusBySlug: (slug: string) => Campus | undefined;
   getClubBySlugs: (campusSlug: string, clubSlug: string) => Club | undefined;
-  getClubsByCampus: (campusSlug: string) => Club[];
   getPuckLayout: (campusSlug: string, clubSlug: string) => Data;
-  savePuckLayout: (campusSlug: string, clubSlug: string, data: Data) => void;
   resetPuckLayout: (campusSlug: string, clubSlug: string) => Data;
   getPageLayout: (page: PageReference) => Data;
   savePageLayout: (page: PageReference, data: Data) => boolean;
   resetPageLayout: (page: PageReference) => Data;
   exportRegistrySnapshot: () => RegistrySnapshot;
   importRegistrySnapshot: (rawJson: string) => { ok: boolean; error?: string; count?: number };
-  resetAllRegistry: () => void;
+  resetAllRegistry: () => Promise<void>;
 }
 
 const RegistryContext = createContext<RegistryContextValue | null>(null);
 
-function safeReadJson<T>(key: string, fallback: T): T {
-  if (typeof window === 'undefined') return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
-}
-
-
 export function RegistryProvider({ children }: { children: React.ReactNode }) {
-  const [campuses, setCampuses] = useState<Campus[]>(() =>
-    {
-      const saved = safeReadJson<Campus[]>(CAMPUSES_STORAGE_KEY, INITIAL_CAMPUSES);
-      return Array.isArray(saved) && !validateRegistry(saved, []) ? saved : INITIAL_CAMPUSES;
-    }
-  );
-  const [clubs, setClubs] = useState<Club[]>(() =>
-    {
-      const fallback = INITIAL_CLUBS.filter((club) => campuses.some((campus) => campus.slug === club.campusSlug));
-      const saved = safeReadJson<Club[]>(CLUBS_STORAGE_KEY, fallback);
-      return Array.isArray(saved) && !validateRegistry(campuses, saved) ? refreshSeedClubDetails(saved) : fallback;
-    }
-  );
+  const [databaseError, setDatabaseError] = useState('');
+  const [databaseLoading, setDatabaseLoading] = useState(DATABASE_REGISTRY);
+  const [registryComplete, setRegistryComplete] = useState(!DATABASE_REGISTRY);
+  const fullRequested = useRef(false);
+  const refreshInFlight = useRef<Promise<void> | null>(null);
+  const [remoteCategories, setRemoteCategories] = useState<string[]>([]);
+  const [campuses, setCampuses] = useState<Campus[]>(() => DATABASE_REGISTRY ? [] : readBrowserCampuses());
+  const [clubs, setClubs] = useState<Club[]>(() => DATABASE_REGISTRY ? [] : readBrowserClubs(campuses));
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(CAMPUSES_STORAGE_KEY, JSON.stringify(campuses));
-    } catch {
-      // Ignore storage quota errors
-    }
+    if (DATABASE_REGISTRY) return;
+    writeBrowserCampuses(campuses);
   }, [campuses]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(CLUBS_STORAGE_KEY, JSON.stringify(clubs));
-    } catch {
-      // Ignore storage quota errors
-    }
+    if (DATABASE_REGISTRY) return;
+    writeBrowserClubs(clubs);
   }, [clubs]);
+
+  const refreshFromServer = useCallback((): Promise<void> => {
+    if (!DATABASE_REGISTRY) return Promise.resolve();
+    if (refreshInFlight.current) return refreshInFlight.current;
+    fullRequested.current = true;
+    const work=(async()=>{
+      try {
+        const snapshot = await fetchRegistry();
+        setCampuses(snapshot.campuses);
+        setClubs(snapshot.clubs);
+        setRegistryComplete(true);
+        setDatabaseError('');
+      } catch (error) {
+        setDatabaseError(error instanceof Error ? error.message : 'Could not load the directory.');
+        throw error;
+      } finally { setDatabaseLoading(false); }
+    })();
+    refreshInFlight.current = work.finally(() => { refreshInFlight.current = null; });
+    return refreshInFlight.current;
+  }, []);
+  useEffect(() => {
+    if (!DATABASE_REGISTRY) return;
+    const controller = new AbortController();
+    void fetchRegistryBootstrap(controller.signal).then((bootstrap) => {
+      if (fullRequested.current) return;
+      setCampuses(bootstrap.campuses);
+      setRemoteCategories(bootstrap.categories);
+      setDatabaseError('');
+    }).catch((error) => {
+      if (!controller.signal.aborted && !fullRequested.current) setDatabaseError(error instanceof Error ? error.message : 'Could not load the directory.');
+    }).finally(() => { if (!controller.signal.aborted) setDatabaseLoading(false); });
+    return () => controller.abort();
+  }, []);
 
   const campusMap = useMemo(() => {
     const map = new Map<string, Campus>();
     campuses.forEach((c) => map.set(c.slug.toLowerCase(), c));
     return map;
   }, [campuses]);
+
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>(CLUB_CATEGORIES);
@@ -120,8 +123,9 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
         set.add(club.category.trim());
       }
     });
+    remoteCategories.forEach((category) => set.add(category));
     return Array.from(set);
-  }, [clubs]);
+  }, [clubs, remoteCategories]);
 
   const getCampusBySlug = useCallback(
     (slug: string) => campusMap.get(slug.toLowerCase()),
@@ -130,17 +134,10 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
 
   const getClubBySlugs = useCallback(
     (campusSlug: string, clubSlug: string) =>
-      clubs.find(
-        (c) =>
-          c.campusSlug.toLowerCase() === campusSlug.toLowerCase() &&
-          c.slug.toLowerCase() === clubSlug.toLowerCase()
+      clubs.find((club) =>
+        club.campusSlug.toLowerCase() === campusSlug.toLowerCase() &&
+        club.slug.toLowerCase() === clubSlug.toLowerCase()
       ),
-    [clubs]
-  );
-
-  const getClubsByCampus = useCallback(
-    (campusSlug: string) =>
-      clubs.filter((c) => c.campusSlug.toLowerCase() === campusSlug.toLowerCase()),
     [clubs]
   );
 
@@ -214,14 +211,10 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
         root: { props: { title: 'Pioneer Club Microsite' } },
         content: [],
       };
-      return loadPageLayout({ kind: 'club', campusSlug, clubSlug }, browserStorage(), fallback);
+      return DATABASE_REGISTRY ? fallback : loadPageLayout({ kind: 'club', campusSlug, clubSlug }, browserStorage(), fallback);
     },
     [campusMap, campuses, clubs]
   );
-
-  const savePuckLayout = useCallback((campusSlug: string, clubSlug: string, data: Data) => {
-    persistPageLayout({ kind: 'club', campusSlug, clubSlug }, browserStorage(), data);
-  }, []);
 
   const resetPuckLayout = useCallback(
     (campusSlug: string, clubSlug: string): Data => {
@@ -242,7 +235,8 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
 
   const getPageLayout = useCallback((page: PageReference): Data => {
     if (page.kind === 'club') return getPuckLayout(page.campusSlug, page.clubSlug);
-    return loadPageLayout(page, browserStorage(), createDefaultPageData(page, campuses, clubs));
+    const fallback = createDefaultPageData(page, campuses, clubs);
+    return DATABASE_REGISTRY ? fallback : loadPageLayout(page, browserStorage(), fallback);
   }, [getPuckLayout, campuses, clubs]);
 
   const savePageLayout = useCallback((page: PageReference, data: Data): boolean => {
@@ -295,25 +289,18 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const resetAllRegistry = useCallback(() => {
-    try {
-      const keysToRemove: string[] = [];
-      for (let i = 0; i < window.localStorage.length; i += 1) {
-        const key = window.localStorage.key(i);
-        if (key && key.startsWith('pcss_')) {
-          keysToRemove.push(key);
-        }
-      }
-      keysToRemove.forEach((k) => window.localStorage.removeItem(k));
-    } catch {
-      // Ignore
-    }
+  const resetAllRegistry = useCallback(async () => {
+    const { clearBrowserRegistry } = await import('../data/registryBrowserReset');
+    clearBrowserRegistry();
     setCampuses(INITIAL_CAMPUSES);
     setClubs(INITIAL_CLUBS);
   }, []);
 
   const contextValue = useMemo<RegistryContextValue>(
     () => ({
+      databaseMode: DATABASE_REGISTRY,
+      registryComplete,
+      refreshFromServer,
       campuses,
       clubs,
       campusMap,
@@ -327,9 +314,7 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
       associateClubWithCampus,
       getCampusBySlug,
       getClubBySlugs,
-      getClubsByCampus,
       getPuckLayout,
-      savePuckLayout,
       resetPuckLayout,
       getPageLayout,
       savePageLayout,
@@ -339,6 +324,8 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
       resetAllRegistry,
     }),
     [
+      refreshFromServer,
+      registryComplete,
       campuses,
       clubs,
       campusMap,
@@ -352,9 +339,7 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
       associateClubWithCampus,
       getCampusBySlug,
       getClubBySlugs,
-      getClubsByCampus,
       getPuckLayout,
-      savePuckLayout,
       resetPuckLayout,
       getPageLayout,
       savePageLayout,
@@ -365,6 +350,8 @@ export function RegistryProvider({ children }: { children: React.ReactNode }) {
     ]
   );
 
+  if (databaseLoading) return <div role="status">Loading…</div>;
+  if (databaseError) return <div role="alert">{databaseError} <a href="/">Retry</a></div>;
   return (
     <RegistryContext.Provider value={contextValue}>
       {children}

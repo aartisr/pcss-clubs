@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import type { Config } from '@measured/puck';
 import {
   Award,
@@ -21,11 +21,24 @@ import { CreditsPage } from '../pages/CreditsPage';
 import { CREDIT_PAGE_COPY, defaultCreditAreas, type EditableCreditArea, type LegacyContributor } from '../data/credits';
 import { usePageScope } from './PageScope';
 import { safeContentUrl } from '../shared/safeContentUrl';
+import { DIRECTORY_CONTENT_DEFAULTS, emptyDirectoryClubList, type DirectoryClubList } from './directoryClubList';
+
+const DirectoryClubListField = lazy(() => import('./DirectoryClubListField').then((module) => ({ default: module.DirectoryClubListField })));
 
 export interface DirectoryExperienceProps {
   eyebrow: string;
   title: string;
   description: string;
+  heroImage: string;
+  heroImageAlt: string;
+  guestHint: string;
+  directoryTitle: string;
+  directoryDescription: string;
+  searchPlaceholder: string;
+  emptyTitle: string;
+  emptyDescription: string;
+  emptyActionLabel: string;
+  clubList: DirectoryClubList;
 }
 
 export interface CreditsExperienceProps {
@@ -51,13 +64,14 @@ export interface TextSectionProps {
   body: string;
 }
 
-function DirectoryExperienceView({ eyebrow, title, description }: DirectoryExperienceProps) {
+function DirectoryExperienceView({ eyebrow, title, description, ...content }: DirectoryExperienceProps) {
   const { page } = usePageScope();
   return <PortalDirectoryPage
     forcedCampusSlug={page.kind === 'campus' ? page.campusSlug : undefined}
     eyebrow={eyebrow}
     heading={title}
     introduction={description}
+    content={content}
     embedded
   />;
 }
@@ -251,11 +265,23 @@ export const puckConfig: Config<PioneerPuckProps> = {
         eyebrow: { type: 'text', label: 'Eyebrow' },
         title: { type: 'text', label: 'Page Heading' },
         description: { type: 'textarea', label: 'Introduction' },
+        heroImage: { type: 'text', label: 'Hero Image URL' },
+        heroImageAlt: { type: 'text', label: 'Hero Image Description' },
+        guestHint: { type: 'text', label: 'Guest Message' },
+        directoryTitle: { type: 'text', label: 'Directory Heading' },
+        directoryDescription: { type: 'textarea', label: 'Directory Introduction' },
+        searchPlaceholder: { type: 'text', label: 'Search Placeholder' },
+        emptyTitle: { type: 'text', label: 'No Results Heading' },
+        emptyDescription: { type: 'textarea', label: 'No Results Message' },
+        emptyActionLabel: { type: 'text', label: 'No Results Button' },
+        clubList: { type: 'custom', label: 'Clubs in Directory', render: ({ value, onChange, readOnly }) => <Suspense fallback={<p>Loading clubs…</p>}><DirectoryClubListField value={value} onChange={onChange} readOnly={readOnly} /></Suspense> },
       },
       defaultProps: {
         eyebrow: 'Pioneer Charter School of Science',
         title: 'Student Organizations Across Every Pioneer Campus',
         description: 'Find student clubs and activities across Pioneer campuses.',
+        ...DIRECTORY_CONTENT_DEFAULTS,
+        clubList: emptyDirectoryClubList(),
       },
       render: (props) => <DirectoryExperienceView {...props} />,
     },

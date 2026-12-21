@@ -4,7 +4,7 @@ import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, Compass, Mail, Search,
 import { SiteShell } from '../components/SiteShell';
 import { useAuth } from '../context/AuthContext';
 import { useRegistry } from '../context/RegistryContext';
-import { PUBLIC_CONTENT_VERIFIED } from '../data/publication';
+import { PUBLIC_CONTENT_INDEXABLE } from '../data/publication';
 import { CLUB_SITE_REQUEST_EMAIL, SUPPORT_TOPICS } from '../data/supportCenter';
 import { useClubSiteRequest, type ClubSiteRequestInput } from '../hooks/useClubSiteRequest';
 import { usePageMetadata } from '../hooks/usePageMetadata';
@@ -32,7 +32,7 @@ export function SupportPage() {
     title: 'Support Center | Pioneer Clubs',
     description: 'Find help with Pioneer Clubs, correct a listing, and request a website for your club or team.',
     canonicalPath: '/support',
-    indexable: PUBLIC_CONTENT_VERIFIED,
+    indexable: PUBLIC_CONTENT_INDEXABLE,
   });
 
   const submitRequest = (event: React.FormEvent<HTMLFormElement>) => {

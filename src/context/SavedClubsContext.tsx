@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
+import { DATABASE_REGISTRY, fetchLegacyClubIds } from '../data/registryApi';
 
 type SavedClubsValue = {
   savedClubIds: string[];
@@ -33,14 +34,27 @@ export function SavedClubsProvider({ children }: { children: React.ReactNode }) 
   const [storageError, setStorageError] = useState(false);
 
   useEffect(() => {
-    setLoaded(key ? { key, ids: readSaved(key) } : null);
+    const ids=key ? readSaved(key) : [];
+    setLoaded(key ? { key, ids } : null);
+    let active=true;
+    if (key && DATABASE_REGISTRY) {
+      const legacy=ids.filter((id)=>!/^[-0-9a-f]{36}$/i.test(id));
+      if (legacy.length) void fetchLegacyClubIds(legacy).then((mapping)=>{
+        if (!active) return;
+        const next=ids.map((id)=>mapping[id]||id);
+        if (JSON.stringify(next)!==JSON.stringify(ids)) {
+          try { window.localStorage.setItem(key,JSON.stringify(next)); } catch { /* Keep migrated choices in memory. */ }
+          setLoaded({key,ids:next});
+        }
+      }).catch(()=>{});
+    }
     setStorageError(false);
     if (!key) return;
     const syncFromBrowser = (event: StorageEvent) => {
       if (event.key === key) setLoaded({ key, ids: readSaved(key) });
     };
     window.addEventListener('storage', syncFromBrowser);
-    return () => window.removeEventListener('storage', syncFromBrowser);
+    return () => { active=false; window.removeEventListener('storage', syncFromBrowser); };
   }, [key]);
 
   const savedClubIds = useMemo(() => loaded?.key === key ? loaded.ids : [], [loaded, key]);

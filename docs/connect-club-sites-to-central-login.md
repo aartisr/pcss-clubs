@@ -179,4 +179,4 @@ For a two-site local test, run the club on port 3000 and this portal on port 300
 | Shared logout returns an error | The club root is missing from the broker client's registered logout URIs, or it differs by scheme/host/trailing slash. |
 | Local broker rejects HTTP issuer | Club's OIDC library still enforces HTTPS for localhost; enable its documented local-only insecure-request option. |
 
-See [portal broker setup](central-login-setup.md) and [publishing a club website link](club-website-links.md). A directory link to an independent site does not configure that site's login.
+See [portal broker setup](central-login-setup.md). A directory link to an independent site does not configure that site's login. For the PCSS II Robotics link, deploy its approved HTTPS homepage, then confirm `/api/club-site-status?clubId=club-pcss2-robotics` returns `available: true`; the portal enables the link after its server can reach that page.

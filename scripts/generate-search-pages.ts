@@ -8,10 +8,33 @@ import { PUBLIC_CONTENT_VERIFIED } from '../src/data/publication';
 import { parseSiteReviewMode, siteReviewCopy } from '../src/data/siteReview';
 import { PRIVACY_PAGE, TERMS_PAGE, type LegalParagraph } from '../src/data/legalPages';
 import { SUPPORT_TOPICS } from '../src/data/supportCenter';
-import { createDefaultPageData, pagePath } from '../src/puck/pageModel';
+import { createDefaultPageData, pageKey, pagePath, type PageReference } from '../src/puck/pageModel';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const reviewCopy = siteReviewCopy(parseSiteReviewMode(loadEnv('production', projectRoot, 'VITE_').VITE_SITE_REVIEW_STATUS));
+const buildEnv = loadEnv('production', projectRoot, '');
+const reviewCopy = siteReviewCopy(parseSiteReviewMode(buildEnv.VITE_SITE_REVIEW_STATUS));
+const databaseMode = buildEnv.VITE_REGISTRY_BACKEND === 'database';
+if (databaseMode && (buildEnv.REGISTRY_PUBLICATION_ENABLED === 'true') !== (buildEnv.VITE_REGISTRY_PUBLICATION_ENABLED === 'true')) throw new Error('Server and browser registry publication flags disagree.');
+let campuses: Campus[] = INITIAL_CAMPUSES;
+let clubs: Club[] = INITIAL_CLUBS;
+let aliases: Array<{path:string;canonicalPath:string}> = [];
+const publishedLayouts = new Map<string, {content:Array<{type:string;props:Record<string,unknown>}>}>();
+if (databaseMode) {
+  process.env.DATABASE_URL ||= buildEnv.DATABASE_URL;
+  const { registrySnapshot, registryAliases, readLayout } = await import('../src/server/registryDb');
+  const published = await registrySnapshot(false);
+  campuses = published.campuses;
+  clubs = published.clubs;
+  aliases = await registryAliases();
+  const pages:PageReference[]=[{kind:'home'},{kind:'credits'},...campuses.map((item)=>({kind:'campus' as const,campusSlug:item.slug}))];
+  for (const page of pages) {
+    const layout=await readLayout(page,false);
+    if (layout.data && typeof layout.data==='object' && 'content' in layout.data && Array.isArray(layout.data.content)) publishedLayouts.set(pageKey(page),layout.data as {content:Array<{type:string;props:Record<string,unknown>}>});
+  }
+}
+const mayIndex = databaseMode
+  ? buildEnv.REGISTRY_PUBLICATION_ENABLED === 'true' && buildEnv.VITE_REGISTRY_PUBLICATION_ENABLED === 'true' && buildEnv.VITE_PUBLIC_ENV === 'production' && process.env.VERCEL_ENV === 'production'
+  : PUBLIC_CONTENT_VERIFIED;
 const dist = path.join(projectRoot, 'dist');
 const site = 'https://pcssclubs.org';
 const home = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
@@ -108,25 +131,27 @@ function clubList(clubs: Club[]): string {
   return `<ul>${clubs.map((club) => `<li><h3>${link(clubPath(club), club.name)}</h3><p>${escapeHtml(club.category)} · ${escapeHtml(club.shortDescription)}</p></li>`).join('')}</ul>`;
 }
 
-const campusList = `<ul>${INITIAL_CAMPUSES.map((campus) => `<li>${link(campusPath(campus), campus.name)}</li>`).join('')}</ul>`;
+const campusList = `<ul>${campuses.map((campus) => `<li>${link(campusPath(campus), campus.name)}</li>`).join('')}</ul>`;
 function firstBlockProps(page: Parameters<typeof createDefaultPageData>[0]): Record<string, unknown> {
-  const first = createDefaultPageData(page, INITIAL_CAMPUSES, INITIAL_CLUBS).content[0];
+  const data = publishedLayouts.get(pageKey(page)) || createDefaultPageData(page, campuses, clubs);
+  const required = page.kind==='credits' ? 'CreditsExperience' : 'DirectoryExperience';
+  const first = data.content.find((block)=>block.type===required);
   if (!first) throw new Error(`No Puck content for ${page.kind}`);
   return first.props;
 }
 const homePuck = firstBlockProps({ kind: 'home' });
-const directoryContent = PUBLIC_CONTENT_VERIFIED
-  ? `<h1>${escapeHtml(String(homePuck.title))}</h1><p>${escapeHtml(String(homePuck.description))}</p>${INITIAL_CAMPUSES.map((campus) => `<section><h2>${link(campusPath(campus), campus.name)}</h2>${clubList(INITIAL_CLUBS.filter((club) => club.campusSlug === campus.slug))}</section>`).join('')}`
+const directoryContent = mayIndex
+  ? `<h1>${escapeHtml(String(homePuck.title))}</h1><p>${escapeHtml(String(homePuck.description))}</p>${campuses.map((campus) => `<section><h2>${link(campusPath(campus), campus.name)}</h2>${clubList(clubs.filter((club) => club.campusSlug === campus.slug))}</section>`).join('')}`
   : `<h1>Pioneer Clubs</h1><p>A student club directory for Pioneer Charter School of Science. Club listings are currently sample content and are being prepared for public launch.</p><h2>Campus hubs</h2>${campusList}`;
 
 save('index.html', decorate(home, {
   title: 'Pioneer Clubs | Student Organizations Across Pioneer Campuses',
-  description: PUBLIC_CONTENT_VERIFIED
+  description: mayIndex
     ? 'Discover student clubs at PCSS I Everett and PCSS II Saugus. Explore club pages, meeting details, and campus communities.'
     : 'Pioneer Clubs is a student organization portal for Pioneer Charter School of Science. Public club details are being prepared.',
   url: `${site}/`,
   content: frame(directoryContent),
-  indexable: PUBLIC_CONTENT_VERIFIED,
+  indexable: mayIndex,
   structuredData: {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
@@ -176,6 +201,7 @@ save('credits/index.html', decorate(credits, {
   description: 'Meet the people whose work supports Pioneer Clubs, from its student beginnings to future club, mentor, IT, and school contributors.',
   url: `${site}/credits`,
   content: creditContent,
+  indexable: databaseMode ? mayIndex : undefined,
   structuredData: {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
@@ -196,7 +222,7 @@ save('support/index.html', decorate(home, {
   description: 'Find help with Pioneer Clubs, correct a listing, and request a website for your club or team.',
   url: `${site}/support`,
   content: frame(supportContent),
-  indexable: PUBLIC_CONTENT_VERIFIED,
+  indexable: mayIndex,
   structuredData: { '@context': 'https://schema.org', '@type': 'WebPage', name: 'Pioneer Clubs Support Center', url: `${site}/support` },
 }));
 
@@ -207,58 +233,59 @@ for (const page of [PRIVACY_PAGE, TERMS_PAGE]) {
     description: page.summary,
     url: `${site}${page.path}`,
     content: frame(legalContent),
+    indexable: databaseMode ? mayIndex : undefined,
     structuredData: { '@context': 'https://schema.org', '@type': 'WebPage', name: page.title, url: `${site}${page.path}`, dateModified: '2026-11-22' },
   }));
 }
 
-for (const campus of INITIAL_CAMPUSES) {
+for (const campus of campuses) {
   const url = `${site}${campusPath(campus)}`;
-  const clubs = INITIAL_CLUBS.filter((club) => club.campusSlug === campus.slug);
+  const schoolClubs = clubs.filter((club) => club.campusSlug === campus.slug);
   const campusPuck = firstBlockProps({ kind: 'campus', campusSlug: campus.slug });
-  const content = PUBLIC_CONTENT_VERIFIED
-    ? `<h1>${escapeHtml(String(campusPuck.title))}</h1><p>${escapeHtml(String(campusPuck.description))}</p>${clubList(clubs)}`
+  const content = mayIndex
+    ? `<h1>${escapeHtml(String(campusPuck.title))}</h1><p>${escapeHtml(String(campusPuck.description))}</p>${clubList(schoolClubs)}`
     : `<h1>${escapeHtml(campus.name)} club hub preview</h1><p>Club details are sample content and are being prepared for public launch.</p><p>${link('/', 'Return to the directory')}</p>`;
   save(`campus/${campus.slug}/index.html`, decorate(home, {
     title: `${campus.name} Student Clubs | Pioneer Clubs`,
-    description: PUBLIC_CONTENT_VERIFIED
+    description: mayIndex
       ? `Explore student clubs and activities at ${campus.name} in ${campus.city}.`
       : `Preview of the ${campus.name} club hub. Public club details are being prepared.`,
     url,
     content: frame(content),
-    indexable: PUBLIC_CONTENT_VERIFIED,
+    indexable: mayIndex,
     structuredData: {
       '@context': 'https://schema.org',
       '@type': 'CollectionPage',
       name: `${campus.name} student clubs`,
       url,
       isPartOf: { '@type': 'WebSite', name: 'Pioneer Clubs', url: `${site}/` },
-      ...(PUBLIC_CONTENT_VERIFIED ? { mainEntity: { '@type': 'ItemList', itemListElement: clubs.map((club, index) => ({ '@type': 'ListItem', position: index + 1, name: club.name, url: `${site}${clubPath(club)}` })) } } : {}),
+      ...(mayIndex ? { mainEntity: { '@type': 'ItemList', itemListElement: schoolClubs.map((club, index) => ({ '@type': 'ListItem', position: index + 1, name: club.name, url: `${site}${clubPath(club)}` })) } } : {}),
     },
   }));
 }
 
-for (const club of INITIAL_CLUBS) {
-  const campus = INITIAL_CAMPUSES.find((candidate) => candidate.slug === club.campusSlug);
+for (const club of clubs) {
+  const campus = campuses.find((candidate) => candidate.slug === club.campusSlug);
   if (!campus) throw new Error(`Club ${club.slug} has no matching campus`);
   const url = `${site}${clubPath(club)}`;
-  const content = PUBLIC_CONTENT_VERIFIED
+  const content = mayIndex
     ? `<h1>${escapeHtml(club.name)}</h1><p>${escapeHtml(club.shortDescription)}</p><dl><dt>Campus</dt><dd>${link(campusPath(campus), campus.name)}</dd><dt>Category</dt><dd>${escapeHtml(club.category)}</dd><dt>Meeting days</dt><dd>${escapeHtml(club.meetingDays.join(', '))}</dd><dt>Meeting time</dt><dd>${escapeHtml(club.meetingTime)}</dd><dt>Room</dt><dd>${escapeHtml(club.roomNumber)}</dd></dl><p>${link(campusPath(campus), `More clubs at ${campus.shortName}`)}</p>`
     : `<h1>${escapeHtml(club.name)} preview</h1><p>This club profile contains sample information and is being prepared for public launch.</p><p>${link(campusPath(campus), `Visit the ${campus.shortName} hub`)}</p>`;
   save(`sites/${club.campusSlug}/${club.slug}/index.html`, decorate(home, {
     title: `${club.name} | ${campus.shortName} | Pioneer Clubs`,
-    description: PUBLIC_CONTENT_VERIFIED
+    description: mayIndex
       ? `${club.shortDescription} Explore meeting details at ${campus.name}.`
       : `Preview of ${club.name} at ${campus.shortName}. Public club details are being prepared.`,
     url,
     content: frame(content),
-    indexable: PUBLIC_CONTENT_VERIFIED,
+    indexable: mayIndex,
     structuredData: {
       '@context': 'https://schema.org',
       '@type': 'WebPage',
       name: club.name,
       url,
       isPartOf: { '@type': 'WebSite', name: 'Pioneer Clubs', url: `${site}/` },
-      ...(PUBLIC_CONTENT_VERIFIED ? { description: club.shortDescription } : {}),
+      ...(mayIndex ? { description: club.shortDescription } : {}),
       breadcrumb: {
         '@type': 'BreadcrumbList',
         itemListElement: [
@@ -271,10 +298,22 @@ for (const club of INITIAL_CLUBS) {
   }));
 }
 
-const sitemapPaths = PUBLIC_CONTENT_VERIFIED
-  ? ['/', '/credits', '/privacy', '/terms', '/support', ...INITIAL_CAMPUSES.map(campusPath), ...INITIAL_CLUBS.map(clubPath)]
-  : ['/credits', '/privacy', '/terms'];
+for (const alias of aliases) {
+  const relative=alias.path.replace(/^\//,'');
+  if (!/^(campus|sites)\/[a-z0-9/-]+$/.test(relative)) throw new Error(`Unsafe route alias: ${alias.path}`);
+  const target=JSON.stringify(alias.canonicalPath).replace(/</g,'\\u003c');
+  save(`${relative}/index.html`, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex, follow"><link rel="canonical" href="${escapeHtml(site+alias.canonicalPath)}"><script>location.replace(${target}+location.search+location.hash)</script></head><body><a href="${escapeHtml(alias.canonicalPath)}">Continue to the updated page</a></body></html>`);
+}
+
+const sitemapPaths = mayIndex
+  ? ['/', '/credits', '/privacy', '/terms', '/support', ...campuses.map(campusPath), ...clubs.map(clubPath)]
+  : databaseMode ? [] : ['/credits', '/privacy', '/terms'];
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapPaths.map((url) => `  <url><loc>${escapeHtml(`${site}${url}`)}</loc></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);
+fs.writeFileSync(path.join(dist, 'registry-build-manifest.json'), JSON.stringify({schoolSlugs:campuses.map((item)=>item.slug),clubPaths:clubs.map((item)=>`sites/${item.campusSlug}/${item.slug}/index.html`),indexable:mayIndex,databaseMode}));
 
-console.log(`Prepared ${INITIAL_CAMPUSES.length} campus and ${INITIAL_CLUBS.length} club pages. Public indexing ${PUBLIC_CONTENT_VERIFIED ? 'enabled' : 'held until content is verified'}.`);
+console.log(`Prepared ${campuses.length} campus and ${clubs.length} club pages. Public indexing ${mayIndex ? 'enabled' : 'held until content is verified'}.`);
+if (databaseMode) {
+  const { closeRegistryPool } = await import('../src/server/registryDb');
+  await closeRegistryPool();
+}

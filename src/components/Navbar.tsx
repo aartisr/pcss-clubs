@@ -23,6 +23,8 @@ import {
 } from '../middleware/tenantRouting';
 import { editorPath } from '../puck/pageModel';
 import { AUTH_COPY } from '../data/authCopy';
+import { DATABASE_REGISTRY } from '../data/registryApi';
+import { usePagedClubs } from '../hooks/usePagedClubs';
 
 const CommandSearchModal = lazy(() => import('./CommandSearchModal').then((module) => ({ default: module.CommandSearchModal })));
 interface NavbarProps {
@@ -31,7 +33,7 @@ interface NavbarProps {
 }
 
 export function Navbar({ activeCampusSlug, activeClubSlug }: NavbarProps) {
-  const { campuses, clubs, getClubBySlugs } = useRegistry();
+  const { campuses, clubs, registryComplete } = useRegistry();
   const { isDark, toggleTheme } = useTheme();
   const auth = useAuth();
   const navigate = useNavigate();
@@ -43,13 +45,11 @@ export function Navbar({ activeCampusSlug, activeClubSlug }: NavbarProps) {
   const [openMobileCampus, setOpenMobileCampus] = useState<string | null>(
     activeCampusSlug || null
   );
+  const pagedMobile=usePagedClubs(DATABASE_REGISTRY && !registryComplete && mobileMenuOpen && Boolean(openMobileCampus),{campusSlugs:openMobileCampus?[openMobileCampus]:[]},undefined,20);
 
   const navRef = useRef<HTMLDivElement>(null);
 
-  const currentClub =
-    activeCampusSlug && activeClubSlug
-      ? getClubBySlugs(activeCampusSlug, activeClubSlug)
-      : undefined;
+  const currentClub = activeCampusSlug && activeClubSlug ? {campusSlug:activeCampusSlug,slug:activeClubSlug} : undefined;
   const currentEditorPath = currentClub
     ? buildEditorPath(currentClub.campusSlug, currentClub.slug)
     : location.pathname === '/credits'
@@ -282,7 +282,7 @@ export function Navbar({ activeCampusSlug, activeClubSlug }: NavbarProps) {
 
               {campuses.map((campus) => {
                 const isOpen = openMobileCampus === campus.slug;
-                const campusClubs = clubs.filter((c) => c.campusSlug === campus.slug);
+                const campusClubs = DATABASE_REGISTRY && !registryComplete ? (isOpen ? pagedMobile.items : []) : clubs.filter((c) => c.campusSlug === campus.slug);
                 return (
                   <div
                     key={campus.id}
@@ -324,6 +324,9 @@ export function Navbar({ activeCampusSlug, activeClubSlug }: NavbarProps) {
                             </span>
                           </Link>
                         ))}
+                        {DATABASE_REGISTRY && !registryComplete && pagedMobile.loading && !campusClubs.length && <p role="status" className="px-4 py-2.5 text-xs text-[#64748B]">Loading clubs…</p>}
+                        {DATABASE_REGISTRY && !registryComplete && pagedMobile.error && <p role="alert" className="px-4 py-2.5 text-xs text-[#8B1E24]">{pagedMobile.error}</p>}
+                        {DATABASE_REGISTRY && !registryComplete && pagedMobile.nextCursor && <button type="button" disabled={pagedMobile.loading} onClick={() => void pagedMobile.loadMore()} className="block w-full px-4 py-2.5 text-left text-xs font-semibold text-[#8B1E24]">Show more clubs</button>}
                       </div>
                     )}
                   </div>

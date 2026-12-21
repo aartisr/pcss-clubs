@@ -9,6 +9,8 @@ import {
 import { useRegistry } from '../context/RegistryContext';
 import { buildClubPath } from '../middleware/tenantRouting';
 import { filterClubs } from '../data/registrySelectors';
+import { DATABASE_REGISTRY } from '../data/registryApi';
+import { usePagedClubs } from '../hooks/usePagedClubs';
 
 interface CommandSearchModalProps {
   open: boolean;
@@ -16,7 +18,7 @@ interface CommandSearchModalProps {
 }
 
 export function CommandSearchModal({ open, onClose }: CommandSearchModalProps) {
-  const { clubs, campuses, availableCategories } = useRegistry();
+  const { clubs, campuses, availableCategories, registryComplete } = useRegistry();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [selectedCampus, setSelectedCampus] = useState<string>('all');
@@ -30,13 +32,20 @@ export function CommandSearchModal({ open, onClose }: CommandSearchModalProps) {
     return map;
   }, [campuses]);
 
-  const results = useMemo(() => {
+  const localResults = useMemo(() => {
     return filterClubs(clubs, campuses, {
       campusSlugs: selectedCampus === 'all' ? [] : [selectedCampus],
       category: selectedCategory === 'all' ? undefined : selectedCategory,
       query,
     });
   }, [clubs, campuses, query, selectedCampus, selectedCategory]);
+  const pagedMode=DATABASE_REGISTRY && !registryComplete;
+  const paged=usePagedClubs(open && pagedMode,{
+    campusSlugs:selectedCampus==='all'?[]:[selectedCampus],
+    category:selectedCategory==='all'?undefined:selectedCategory,
+    query,
+  },undefined,20);
+  const results=pagedMode ? paged.items : localResults;
 
   useEffect(() => {
     if (open) {
@@ -184,7 +193,7 @@ export function CommandSearchModal({ open, onClose }: CommandSearchModalProps) {
 
         {/* Results List */}
         <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-[#1E3A5F] sm:max-h-[360px]">
-          {results.length === 0 ? (
+          {pagedMode && paged.error ? <div role="alert" className="px-6 py-10 text-center text-sm text-[#8B1E24]">{paged.error}</div> : pagedMode && paged.loading && results.length===0 ? <div role="status" className="px-6 py-10 text-center text-sm">Searching clubs…</div> : results.length === 0 ? (
             <div className="px-6 py-10 text-center">
               <p className="text-sm font-medium text-[#1E293B] dark:text-slate-100">
                 No clubs matched your current search criteria.
@@ -231,6 +240,7 @@ export function CommandSearchModal({ open, onClose }: CommandSearchModalProps) {
               );
             })
           )}
+          {pagedMode && paged.nextCursor && <button type="button" disabled={paged.loading} onClick={() => void paged.loadMore()} className="w-full px-4 py-3 text-center text-sm font-semibold text-[#8B1E24] disabled:opacity-60">{paged.loading?'Loading…':'Show more results'}</button>}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs text-[#64748B] dark:border-[#1E3A5F] dark:bg-[#071120] dark:text-slate-400">

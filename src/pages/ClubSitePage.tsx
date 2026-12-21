@@ -1,7 +1,7 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Edit3, Mail, User } from 'lucide-react';
-import { CAMPUS_THEME_TOKENS } from '../data/registry';
+import { CAMPUS_THEME_TOKENS, createDefaultPuckData, type Club } from '../data/registry';
 import { useRegistry } from '../context/RegistryContext';
 import { useAuth } from '../context/AuthContext';
 import { useSavedClubs } from '../context/SavedClubsContext';
@@ -13,8 +13,11 @@ import {
 } from '../middleware/tenantRouting';
 import { SiteShell } from '../components/SiteShell';
 import { SaveClubButton } from '../components/SaveClubButton';
-import { PUBLIC_CONTENT_VERIFIED } from '../data/publication';
+import { PUBLIC_CONTENT_INDEXABLE } from '../data/publication';
 import { usePageMetadata } from '../hooks/usePageMetadata';
+import { useSharedLayout } from '../hooks/useSharedLayout';
+import { DATABASE_REGISTRY, fetchClubDetail } from '../data/registryApi';
+import { usePagedClubs } from '../hooks/usePagedClubs';
 
 interface ClubSitePageProps {
   forcedCampusSlug?: string;
@@ -48,34 +51,49 @@ export function ClubSitePage({
     }
   }
 
-  const { campuses, clubs, getCampusBySlug, getClubBySlugs, getPuckLayout } =
+  const { campuses, clubs, registryComplete, getCampusBySlug, getClubBySlugs, getPuckLayout } =
     useRegistry();
   const auth = useAuth();
   const { storageError, isSaved, toggleSaved } = useSavedClubs();
 
   const campus = resolvedCampus ? getCampusBySlug(resolvedCampus) : undefined;
-  const club =
+  const localClub =
     resolvedCampus && resolvedClub
       ? getClubBySlugs(resolvedCampus, resolvedClub)
       : undefined;
+  const clubKey = `${resolvedCampus || ''}/${resolvedClub || ''}`;
+  const [remote,setRemote] = useState<{key:string;club:Club|null;loading:boolean}>({key:'',club:null,loading:false});
+  useEffect(() => {
+    if (!DATABASE_REGISTRY || registryComplete || !resolvedCampus || !resolvedClub) return;
+    const controller=new AbortController();
+    setRemote({key:clubKey,club:null,loading:true});
+    void fetchClubDetail(resolvedCampus,resolvedClub,controller.signal)
+      .then((result)=>{ if (!controller.signal.aborted) setRemote({key:clubKey,club:result,loading:false}); })
+      .catch(()=>{ if (!controller.signal.aborted) setRemote({key:clubKey,club:null,loading:false}); });
+    return ()=>controller.abort();
+  },[clubKey,registryComplete]);
+  const club = localClub || (remote.key===clubKey ? remote.club : null);
 
   usePageMetadata({
     title: club && campus
       ? `${club.name} | ${campus.shortName} | Pioneer Clubs`
       : 'Club Page Unavailable | Pioneer Clubs',
     description: club && campus
-      ? PUBLIC_CONTENT_VERIFIED
+      ? PUBLIC_CONTENT_INDEXABLE
         ? `${club.shortDescription} Explore meeting details at ${campus.name}.`
         : `Preview of ${club.name} at ${campus.shortName}. Public club details are being prepared.`
       : 'This Pioneer Clubs page is unavailable.',
     canonicalPath: club && campus ? `/sites/${campus.slug}/${club.slug}` : '/',
-    indexable: Boolean(PUBLIC_CONTENT_VERIFIED && club && campus),
+    indexable: Boolean(PUBLIC_CONTENT_INDEXABLE && club && campus),
   });
 
   const puckData = useMemo(() => {
     if (!resolvedCampus || !resolvedClub) return null;
+    if (DATABASE_REGISTRY && club && campus) return createDefaultPuckData(club,campus);
     return getPuckLayout(resolvedCampus, resolvedClub);
-  }, [resolvedCampus, resolvedClub, getPuckLayout]);
+  }, [resolvedCampus, resolvedClub, getPuckLayout, club, campus]);
+  const shared = useSharedLayout(club && resolvedCampus && resolvedClub ? {kind:'club',campusSlug:resolvedCampus,clubSlug:resolvedClub} : null,puckData);
+  const layoutError = shared.error;
 
   // Quick cross-campus sibling links (e.g. PCSS I Robotics <-> PCSS II Robotics)
   const crossCampusPeers = useMemo(() => {
@@ -89,8 +107,12 @@ export function ClubSitePage({
       })
       .slice(0, 3);
   }, [clubs, club]);
+  const peerPage=usePagedClubs(DATABASE_REGISTRY && !registryComplete && Boolean(club),{category:club?.category},undefined,4);
+  const peers=DATABASE_REGISTRY && !registryComplete ? peerPage.items.filter((item)=>item.id!==club?.id).slice(0,3) : crossCampusPeers;
 
-  if (!club || !campus || !puckData) {
+  if (layoutError) return <SiteShell><main role="alert" className="p-8">{layoutError}</main></SiteShell>;
+  if (DATABASE_REGISTRY && !registryComplete && !club && (remote.key!==clubKey || remote.loading)) return <SiteShell><main role="status" className="p-8">Loading club…</main></SiteShell>;
+  if (!club || !campus || !shared.data) {
     return (
       <SiteShell>
         <main className="flex-1 max-w-3xl mx-auto px-6 py-20 text-center">
@@ -172,10 +194,10 @@ export function ClubSitePage({
 
       {/* Puck-Rendered Custom Microsite Content */}
       <main className="flex-1">
-        <PublicPageRenderer data={puckData} />
+        <PublicPageRenderer data={shared.data} />
 
         {/* Cross-Campus Quick-Jump Strip */}
-        {crossCampusPeers.length > 0 && (
+        {peers.length > 0 && (
           <section className="max-w-6xl mx-auto px-6 pb-14">
             <div className="site-card bg-white dark:bg-[#0E1C33] border border-[#E2E8F0] dark:border-[#1E3A5F] rounded-2xl p-6 transition-colors">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-[#E2E8F0] dark:border-[#1E3A5F]">
@@ -186,11 +208,11 @@ export function ClubSitePage({
                   to="/"
                   className="text-xs font-semibold text-[#8B1E24] dark:text-[#FCA5A5] hover:underline"
                 >
-                  Browse All {clubs.length} Clubs →
+                  Browse all clubs →
                 </Link>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-4">
-                {crossCampusPeers.map((peer) => {
+                {peers.map((peer) => {
                   const peerCampus = campuses.find((c) => c.slug === peer.campusSlug);
                   const peerTextClass =
                     (peerCampus && CAMPUS_THEME_TOKENS[peerCampus.themeColor]?.textClass) ||

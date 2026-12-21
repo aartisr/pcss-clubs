@@ -1,5 +1,5 @@
-import type { Campus, Club } from './registry';
-import { campusHostname, clubHostname, validateRegistry } from './registryModel';
+import type { Campus, Club } from './registry.js';
+import { campusHostname, clubHostname, validateRegistry } from './registryModel.js';
 
 export interface RegistrySnapshot {
   version: 1;

@@ -4,17 +4,16 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { loadEnv } from 'vite';
-import { INITIAL_CAMPUSES, INITIAL_CLUBS } from '../src/data/registry';
-import { PUBLIC_CONTENT_VERIFIED } from '../src/data/publication';
 import { parseSiteReviewMode, siteReviewCopy } from '../src/data/siteReview';
 import { createDefaultPageData } from '../src/puck/pageModel';
 
 const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../dist');
+const manifest = JSON.parse(fs.readFileSync(path.join(dist,'registry-build-manifest.json'),'utf8')) as {schoolSlugs:string[];clubPaths:string[];indexable:boolean;databaseMode:boolean};
 const reviewCopy = siteReviewCopy(parseSiteReviewMode(loadEnv('production', path.resolve(dist, '..'), 'VITE_').VITE_SITE_REVIEW_STATUS));
 const paths = [
   'index.html', 'credits/index.html', 'privacy/index.html', 'terms/index.html', 'support/index.html',
-  ...INITIAL_CAMPUSES.map((campus) => `campus/${campus.slug}/index.html`),
-  ...INITIAL_CLUBS.map((club) => `sites/${club.campusSlug}/${club.slug}/index.html`),
+  ...manifest.schoolSlugs.map((slug) => `campus/${slug}/index.html`),
+  ...manifest.clubPaths,
 ];
 
 describe('generated public pages', () => {
@@ -57,7 +56,7 @@ describe('generated public pages', () => {
   });
 
   it('builds route-specific HTML and parseable structured data for every Puck page', () => {
-    assert.equal(paths.length, 5 + INITIAL_CAMPUSES.length + INITIAL_CLUBS.length);
+    assert.equal(paths.length, 5 + manifest.schoolSlugs.length + manifest.clubPaths.length);
     for (const filename of paths) {
       const html = fs.readFileSync(path.join(dist, filename), 'utf8');
       assert.match(html, /<main>/, filename);
@@ -66,8 +65,8 @@ describe('generated public pages', () => {
       const jsonLd = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
       assert.ok(jsonLd, filename);
       assert.ok(JSON.parse(jsonLd[1])['@type'], filename);
-      if (['credits/index.html', 'privacy/index.html', 'terms/index.html'].includes(filename)) assert.doesNotMatch(html, /noindex, follow/);
-      else assert.equal(html.includes('noindex, follow'), !PUBLIC_CONTENT_VERIFIED, filename);
+      if (['credits/index.html', 'privacy/index.html', 'terms/index.html'].includes(filename) && !manifest.databaseMode) assert.doesNotMatch(html, /noindex, follow/);
+      else assert.equal(html.includes('noindex, follow'), !manifest.indexable, filename);
     }
   });
 
@@ -76,7 +75,7 @@ describe('generated public pages', () => {
     const puckCredits = createDefaultPageData({ kind: 'credits' }).content[0].props;
     assert.ok(credits.includes(puckCredits.title));
     assert.ok(credits.includes('Aarti S Ravikumar'));
-    if (PUBLIC_CONTENT_VERIFIED) {
+    if (manifest.indexable) {
       const home = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
       assert.ok(home.includes(createDefaultPageData({ kind: 'home' }).content[0].props.title));
     }
@@ -99,16 +98,18 @@ describe('generated public pages', () => {
     assert.match(support, /Support Center/);
     assert.match(support, /Does saving a club mean I joined it/);
     assert.match(support, /No email app is needed/);
-    assert.equal(support.includes('noindex, follow'), !PUBLIC_CONTENT_VERIFIED);
+    assert.equal(support.includes('noindex, follow'), !manifest.indexable);
   });
 
   it('keeps unapproved sample clubs out of the sitemap', () => {
     const sitemap = fs.readFileSync(path.join(dist, 'sitemap.xml'), 'utf8');
     const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);
-    assert.equal(urls.length, PUBLIC_CONTENT_VERIFIED ? paths.length : 3);
-    assert.ok(urls.includes('https://pcssclubs.org/credits'));
-    assert.ok(urls.includes('https://pcssclubs.org/privacy'));
-    assert.ok(urls.includes('https://pcssclubs.org/terms'));
+    assert.equal(urls.length, manifest.indexable ? paths.length : manifest.databaseMode ? 0 : 3);
+    if (!manifest.databaseMode || manifest.indexable) {
+      assert.ok(urls.includes('https://pcssclubs.org/credits'));
+      assert.ok(urls.includes('https://pcssclubs.org/privacy'));
+      assert.ok(urls.includes('https://pcssclubs.org/terms'));
+    }
     const robots = fs.readFileSync(path.join(dist, 'robots.txt'), 'utf8');
     assert.ok(robots.includes('Sitemap: https://pcssclubs.org/sitemap.xml'));
   });

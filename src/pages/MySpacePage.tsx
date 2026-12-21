@@ -13,14 +13,17 @@ import { MemberClubList } from '../components/member/MemberClubList';
 import { MemberNextStep } from '../components/member/MemberNextStep';
 import { AUTH_COPY } from '../data/authCopy';
 import { GuestAccessChoice } from '../components/member/GuestAccessChoice';
+import { DATABASE_REGISTRY } from '../data/registryApi';
+import { useSavedClubDetails } from '../hooks/useSavedClubDetails';
 
 export function MySpacePage({ view = 'home' }: { view?: 'home' | 'clubs' | 'schedule' }) {
   const auth = useAuth();
-  const { campuses, clubs } = useRegistry();
+  const { campuses, clubs, registryComplete } = useRegistry();
   const { savedClubIds, storageError, toggleSaved } = useSavedClubs();
   const firstName = auth.user?.name?.trim().split(/\s+/)[0] || 'there';
   const canSaveClubs = auth.capabilities.saveClubs;
-  const savedClubs = savedClubIds.map((id) => clubs.find((club) => club.id === id)).filter((club): club is Club => Boolean(club));
+  const remoteSavedClubs=useSavedClubDetails(DATABASE_REGISTRY && !registryComplete,savedClubIds);
+  const savedClubs = DATABASE_REGISTRY && !registryComplete ? [...remoteSavedClubs].sort((a,b)=>savedClubIds.indexOf(a.id)-savedClubIds.indexOf(b.id)) : savedClubIds.map((id) => clubs.find((club) => club.id === id)).filter((club): club is Club => Boolean(club));
 
   const viewPath = view === 'home' ? '/my' : `/my/${view}`;
   usePageMetadata({ title: `${view === 'home' ? 'My space' : view === 'clubs' ? 'My clubs' : 'My schedule'} | Pioneer Clubs`, description: 'Your private starting point for exploring Pioneer Clubs.', canonicalPath: viewPath, indexable: false });

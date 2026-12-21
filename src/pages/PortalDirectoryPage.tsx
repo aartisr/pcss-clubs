@@ -9,7 +9,6 @@ import {
   CAMPUS_THEME_TOKENS,
   type Club,
   type ClubCategory,
-  GENERATED_IMAGES,
   type MeetingDay,
 } from '../data/registry';
 import { useRegistry } from '../context/RegistryContext';
@@ -23,12 +22,15 @@ import {
 import { SiteShell } from '../components/SiteShell';
 import { PioneerImage } from '../components/PioneerImage';
 import { BlueRibbonRecognition } from '../components/BlueRibbonRecognition';
-import { PUBLIC_CONTENT_VERIFIED } from '../data/publication';
+import { PUBLIC_CONTENT_INDEXABLE } from '../data/publication';
 import { usePageMetadata } from '../hooks/usePageMetadata';
 import { usePageScope } from '../puck/PageScope';
 import { filterClubs } from '../data/registrySelectors';
 import { ClubDirectoryCard } from '../components/directory/ClubDirectoryCard';
 import { DirectoryFilters } from '../components/directory/DirectoryFilters';
+import { arrangeDirectoryClubs, DIRECTORY_CONTENT_DEFAULTS, type DirectoryClubList } from '../puck/directoryClubList';
+import { DATABASE_REGISTRY } from '../data/registryApi';
+import { usePagedClubs } from '../hooks/usePagedClubs';
 
 const AddEntityDrawer = lazy(() => import('../components/AddEntityDrawer').then((module) => ({ default: module.AddEntityDrawer })));
 
@@ -37,10 +39,12 @@ interface PortalDirectoryPageProps {
   eyebrow?: string;
   heading?: string;
   introduction?: string;
+  content?: Partial<Record<keyof typeof DIRECTORY_CONTENT_DEFAULTS, string>> & { clubList?: DirectoryClubList };
   embedded?: boolean;
 }
 
-export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introduction, embedded = false }: PortalDirectoryPageProps) {
+export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introduction, content: contentOverrides, embedded = false }: PortalDirectoryPageProps) {
+  const copy = { ...DIRECTORY_CONTENT_DEFAULTS, ...contentOverrides };
   const auth = useAuth();
   const { savedClubIds, storageError, isSaved, toggleSaved } = useSavedClubs();
   const { isEditing } = usePageScope();
@@ -49,7 +53,7 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
   const { campusSlug: paramCampusSlug } = useParams<{ campusSlug?: string }>();
   const activeRouteCampus = forcedCampusSlug || paramCampusSlug;
 
-  const { campuses, clubs, campusMap, availableCategories } = useRegistry();
+  const { campuses, clubs, campusMap, availableCategories, registryComplete } = useRegistry();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -59,6 +63,7 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
   const [selectedCategory, setSelectedCategory] = useState<ClubCategory | 'All'>('All');
   const [selectedDay, setSelectedDay] = useState<MeetingDay | 'All'>('All');
   const [searchQuery, setSearchQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(24);
   const [registryDrawerOpen, setRegistryDrawerOpen] = useState(false);
   const [registryDrawerMode, setRegistryDrawerMode] = useState<'club' | 'manage'>('club');
   const [recentlyAddedClub, setRecentlyAddedClub] = useState<Club | null>(null);
@@ -95,7 +100,7 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
     title: activeCampusObj
       ? `${activeCampusObj.name} Student Clubs | Pioneer Clubs`
       : 'Pioneer Clubs | Student Organizations Across Pioneer Campuses',
-    description: PUBLIC_CONTENT_VERIFIED
+    description: PUBLIC_CONTENT_INDEXABLE
       ? activeCampusObj
         ? `Explore student clubs and activities at ${activeCampusObj.name} in ${activeCampusObj.city}.`
         : 'Discover student clubs across Pioneer campuses. Explore club pages, meeting details, and campus communities.'
@@ -103,7 +108,7 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
         ? `Preview of the ${activeCampusObj.name} club hub. Public club details are being prepared.`
         : 'Pioneer Clubs is a student organization portal for Pioneer Charter School of Science. Public club details are being prepared.',
     canonicalPath: activeCampusObj ? `/campus/${activeCampusObj.slug}` : '/',
-    indexable: PUBLIC_CONTENT_VERIFIED,
+    indexable: PUBLIC_CONTENT_INDEXABLE,
   });
 
   const toggleCampusFilter = (slug: string) => {
@@ -113,15 +118,24 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
   };
 
   const filteredClubs = useMemo(() => {
-    return filterClubs(clubs, campuses, {
+    return arrangeDirectoryClubs(filterClubs(clubs, campuses, {
       campusSlugs: selectedCampuses,
       category: selectedCategory === 'All' ? undefined : selectedCategory,
       day: selectedDay === 'All' ? undefined : selectedDay,
       query: searchQuery,
-    });
-  }, [clubs, campuses, selectedCampuses, selectedCategory, selectedDay, searchQuery]);
+    }), contentOverrides?.clubList);
+  }, [clubs, campuses, selectedCampuses, selectedCategory, selectedDay, searchQuery, contentOverrides?.clubList]);
+  const pagedMode = DATABASE_REGISTRY && !registryComplete && !isEditing;
+  const paged = usePagedClubs(pagedMode, {
+    campusSlugs:selectedCampuses,
+    category:selectedCategory==='All'?undefined:selectedCategory,
+    day:selectedDay==='All'?undefined:selectedDay,
+    query:searchQuery,
+  },contentOverrides?.clubList);
+  const visibleClubs = pagedMode ? paged.items : filteredClubs.slice(0,visibleCount);
 
-  const savedClubs = useMemo(() => savedClubIds.map((id) => clubs.find((club) => club.id === id)).filter((club): club is Club => Boolean(club)), [savedClubIds, clubs]);
+  useEffect(() => { setVisibleCount(24); }, [selectedCampuses, selectedCategory, selectedDay, searchQuery, contentOverrides?.clubList]);
+
   const activeFilterCount = selectedCampuses.length + (selectedCategory === 'All' ? 0 : 1) + (selectedDay === 'All' ? 0 : 1);
 
   const clearAllFilters = () => {
@@ -155,7 +169,7 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
                 ? `Explore clubs and activities at ${activeCampusObj.name}. Find a group that interests you and see its meeting details.`
                 : 'Explore student clubs across Pioneer campuses. Find what interests you and learn where to start.')}
             </p>
-            {auth.status !== 'loading' && !auth.authenticated && <p className="mt-3 text-sm font-medium text-slate-200">No sign-in needed to browse. Use a school account when you want to save clubs.</p>}
+            {auth.status !== 'loading' && !auth.authenticated && copy.guestHint && <p className="mt-3 text-sm font-medium text-slate-200">{copy.guestHint}</p>}
             {(!activeCampusObj || activeCampusObj.slug === 'pcss2') && (
               <div className="mt-4 self-start" aria-label="PCSS II school recognition">
                 <BlueRibbonRecognition />
@@ -167,8 +181,8 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
           <div className="lg:col-span-5">
             <div className="site-card h-48 lg:h-full lg:min-h-[220px] rounded-2xl overflow-hidden border border-white/20 bg-[#102A43]">
               <PioneerImage
-                src={GENERATED_IMAGES.campusHero}
-                alt="Pioneer Charter School of Science campus courtyard"
+                src={copy.heroImage}
+                alt={copy.heroImageAlt}
                 fallbackTitle="Pioneer Charter Campus"
                 priority
                 className="w-full h-full object-cover"
@@ -186,12 +200,12 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-[#E2E8F0] dark:border-[#1E3A5F]">
             <div>
               <h2 className="font-display text-xl font-bold text-[#0B2240] dark:text-white">
-                Club Directory
+                {copy.directoryTitle}
               </h2>
               <p className="text-sm text-[#64748B] dark:text-slate-400 mt-0.5">
-                Find a club by name, or narrow the list when you need to.
+                {copy.directoryDescription}
               </p>
-              {canSaveClubs && savedClubs.length > 0 && <Link to="/my/clubs" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#8B1E24] hover:underline dark:text-[#FCA5A5]">{savedClubs.length} saved {savedClubs.length === 1 ? 'club' : 'clubs'} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}
+              {canSaveClubs && savedClubIds.length > 0 && <Link to="/my/clubs" className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-[#8B1E24] hover:underline dark:text-[#FCA5A5]">{savedClubIds.length} saved {savedClubIds.length === 1 ? 'club' : 'clubs'} <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -205,7 +219,7 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
                   aria-label="Search clubs"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search clubs"
+                  placeholder={copy.searchPlaceholder}
                   className="pl-9 pr-3 py-2 text-sm bg-white dark:bg-[#071120] text-[#1E293B] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 border border-[#CBD5E1] dark:border-[#1E3A5F] rounded-lg w-full sm:w-64 focus:outline-none focus:border-[#0B2240] dark:focus:border-[#D4AF37]"
                 />
               </div>
@@ -275,7 +289,7 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
         {/* Results Count & Active Reset */}
         <div className="flex items-center justify-between mb-5 text-sm">
           <p className="text-[#475569] dark:text-slate-300">
-            <span className="font-semibold text-[#0B2240] dark:text-white tabular-nums">{filteredClubs.length}</span> {filteredClubs.length === 1 ? 'club' : 'clubs'}
+            <span className="font-semibold text-[#0B2240] dark:text-white tabular-nums">{pagedMode ? visibleClubs.length : filteredClubs.length}</span>{pagedMode && paged.nextCursor ? '+' : ''} {(pagedMode ? visibleClubs.length : filteredClubs.length) === 1 ? 'club' : 'clubs'}
           </p>
           {(selectedCampuses.length > 0 ||
             selectedCategory !== 'All' ||
@@ -292,26 +306,26 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
         </div>
 
         {/* Club Directory Cards Grid */}
-        {filteredClubs.length === 0 ? (
+        {pagedMode && paged.error ? <p role="alert" className="mb-4 text-sm text-[#8B1E24]">{paged.error}</p> : null}
+        {pagedMode && paged.loading && visibleClubs.length === 0 ? <p role="status" className="py-8 text-sm text-[#475569]">Finding clubs…</p> : visibleClubs.length === 0 ? (
           <div className="site-card bg-white dark:bg-[#0E1C33] border border-[#E2E8F0] dark:border-[#1E3A5F] rounded-2xl p-8 sm:p-12 text-center">
             <h3 className="font-display text-lg font-bold text-[#0B2240] dark:text-white">
-              No clubs match these filters
+              {copy.emptyTitle}
             </h3>
             <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1 max-w-md mx-auto">
-              Adjust your campus selection, meeting day, or discipline filter to view other
-              Pioneer organizations.
+              {copy.emptyDescription}
             </p>
             <button
               type="button"
               onClick={clearAllFilters}
               className="mt-5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#0B2240] dark:bg-[#8B1E24] text-white hover:bg-[#102A43] dark:hover:bg-[#A61C24] transition-colors"
             >
-              Show All Clubs
+              {copy.emptyActionLabel}
             </button>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredClubs.map((club) => (
+            {visibleClubs.map((club) => (
               <ClubDirectoryCard
                 key={club.id}
                 club={club}
@@ -323,6 +337,7 @@ export function PortalDirectoryPage({ forcedCampusSlug, eyebrow, heading, introd
             ))}
           </div>
         )}
+        {(pagedMode ? Boolean(paged.nextCursor) : filteredClubs.length > visibleCount) && <button type="button" disabled={pagedMode && paged.loading} onClick={() => pagedMode ? void paged.loadMore() : setVisibleCount((count) => count + 24)} className="mt-6 rounded-xl border border-[#CBD5E1] px-5 py-2.5 text-sm font-semibold text-[#0B2240] hover:border-[#8B1E24] disabled:opacity-60 dark:border-[#1E3A5F] dark:text-white">{pagedMode && paged.loading ? 'Loading…' : 'Show more clubs'}</button>}
       </main>
 
       <Suspense fallback={null}>

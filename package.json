@@ -16,12 +16,16 @@
     "check:email-config": "node --import tsx scripts/check-email-config.ts",
     "check:brevo-connection": "node --import tsx scripts/check-brevo-connection.ts",
     "postbuild": "node --import tsx --test tests/generated-pages.test.ts tests/bundle-budget.test.ts",
-    "test": "node --import tsx --test tests/puck-pages.test.tsx tests/registry-model.test.ts tests/auth.test.ts tests/auth-paths.test.ts tests/public-browsing.test.tsx tests/security.test.tsx tests/site-review.test.tsx tests/support-center.test.ts tests/club-site-requests.test.ts tests/club-site-status.test.ts tests/member-schedule.test.ts",
+    "test": "node --import tsx --test tests/puck-pages.test.tsx tests/page-layout-service.test.ts tests/registry-browser-storage.test.ts tests/registry-model.test.ts tests/auth.test.ts tests/auth-paths.test.ts tests/public-browsing.test.tsx tests/security.test.tsx tests/site-review.test.ts tests/support-center.test.ts tests/club-site-requests.test.ts tests/club-site-status.test.ts tests/member-schedule.test.ts",
     "audit:deps": "npm audit --registry=https://registry.npmjs.org/ --audit-level=low",
     "preview": "vite preview",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",
-    "check:functions": "node -e \"require('node:fs').rmSync('tmp/function-esm', { recursive: true, force: true })\" && tsc -p tsconfig.functions.json && node --import tsx --test tests/function-runtime.test.ts"
+    "check:functions": "node -e \"require('node:fs').rmSync('tmp/function-esm', { recursive: true, force: true })\" && tsc -p tsconfig.functions.json && node --import tsx --test tests/function-runtime.test.ts",
+    "db:migrate": "node --import tsx scripts/migrate-registry.ts",
+    "db:seed": "node --import tsx scripts/seed-registry.ts",
+    "test:db": "node --import tsx --test tests/registry-db.test.ts",
+    "bench:registry": "node --import tsx scripts/benchmark-registry.ts"
   },
   "dependencies": {
     "@measured/puck": "^0.20.2",
@@ -30,6 +34,7 @@
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "openid-client": "^6.9.0",
+    "pg": "^8.23.1",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "react-router-dom": "^7.18.5",
@@ -38,6 +43,7 @@
   "devDependencies": {
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "jose": "^6.2.17",

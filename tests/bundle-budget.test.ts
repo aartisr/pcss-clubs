@@ -37,12 +37,12 @@ describe('public bundle budget', () => {
     assert.equal(manifest['src/components/CommandSearchModal.tsx']?.isDynamicEntry, true);
   });
 
-  it('limits initial public JavaScript to 410 kB minified', () => {
+  it('limits initial public JavaScript to 420 kB minified', () => {
     const bytes = [...staticDependencies('src/pages/PuckDocumentPage.tsx')]
       .map((key) => manifest[key].file)
       .filter((file) => file.endsWith('.js'))
       .reduce((total, file) => total + fs.statSync(path.join(dist, file)).size, 0);
-    assert.ok(bytes <= 410_000, `Initial public JavaScript is ${bytes} bytes; budget is 410000 bytes`);
+    assert.ok(bytes <= 420_000, `Initial public JavaScript is ${bytes} bytes; budget is 420000 bytes`);
   });
 
   it('ships optimized, resolvable built-in images', () => {

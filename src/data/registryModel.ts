@@ -1,5 +1,5 @@
-import { PORTAL_BASE_DOMAIN } from '../middleware/tenantRouting';
-import { CAMPUS_THEME_TOKENS, GENERATED_IMAGES, MEETING_DAYS, type Campus, type Club, type ClubCategory } from './registry';
+import { PORTAL_BASE_DOMAIN } from '../middleware/tenantRouting.js';
+import { CAMPUS_THEME_TOKENS, GENERATED_IMAGES, MEETING_DAYS, type Campus, type Club, type ClubCategory } from './registry.js';
 
 export function normalizeSlug(value: string): string {
   return value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');

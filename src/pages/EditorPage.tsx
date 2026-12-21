@@ -13,18 +13,23 @@ import { puckConfig } from '../puck/puck.config';
 import { PageScope } from '../puck/PageScope';
 import { isValidPageData, normalizePageData, pageExists, pageKey, pageLabel, pagePath, parseEditorPath } from '../puck/pageModel';
 import { usePageMetadata } from '../hooks/usePageMetadata';
+import { useSharedLayout } from '../hooks/useSharedLayout';
+import { DATABASE_REGISTRY } from '../data/registryApi';
+import { useRegistryAdmin } from '../hooks/useRegistryAdmin';
 
 export function EditorPage() {
   const location = useLocation();
-  const { campuses, clubs, getPageLayout, savePageLayout, resetPageLayout } = useRegistry();
+  const { campuses, clubs, registryComplete, refreshFromServer, getPageLayout, savePageLayout, resetPageLayout } = useRegistry();
+  useEffect(() => { if (DATABASE_REGISTRY && !registryComplete) void refreshFromServer().catch(() => {}); }, [registryComplete,refreshFromServer]);
   const page = useMemo(() => parseEditorPath(location.pathname, campuses), [location.pathname, campuses]);
   const validPage = page && pageExists(page, campuses, clubs) ? page : null;
   const key = validPage ? pageKey(validPage) : 'unavailable';
   const initialData = validPage ? getPageLayout(validPage) : null;
+  const shared = useSharedLayout(validPage,initialData);
 
   usePageMetadata({
     title: validPage ? `Edit ${pageLabel(validPage, campuses, clubs)} | Pioneer Clubs` : 'Page Editor | Pioneer Clubs',
-    description: 'Local visual editor for Pioneer Clubs pages.',
+    description: 'Visual editor for Pioneer Clubs pages.',
     canonicalPath: validPage ? pagePath(validPage) : '/',
     indexable: false,
   });
@@ -32,14 +37,16 @@ export function EditorPage() {
   const [editorKey, setEditorKey] = useState(0);
   const [currentData, setCurrentData] = useState<Data | null>(initialData);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const isAdmin=useRegistryAdmin(DATABASE_REGISTRY);
   const importInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    setCurrentData(initialData);
+    setCurrentData(shared.data);
     setEditorKey((value) => value + 1);
     setStatusMessage(null);
-  }, [key]);
+  }, [key, shared.data]);
 
+  if (DATABASE_REGISTRY && !registryComplete) return <div role="status" className="p-8">Loading editor records…</div>;
   if (!validPage || !initialData) {
     return (
       <div className="site-canvas min-h-screen bg-[#F8FAFC] dark:bg-[#071120] flex items-center justify-center p-6 transition-colors">
@@ -62,26 +69,38 @@ export function EditorPage() {
     );
   }
 
-  const save = (data: Data): boolean => {
+  const save = async (data: Data): Promise<boolean> => {
     if (!isValidPageData(validPage, data)) {
       setStatusMessage('Restore the required page block before saving.');
       return false;
     }
-    const saved = savePageLayout(validPage, data);
-    setStatusMessage(saved ? 'Saved in this browser.' : 'Could not save. Export your changes.');
-    return saved;
+    try {
+      if (DATABASE_REGISTRY) await shared.save(data);
+      else if (!savePageLayout(validPage,data)) throw new Error('Could not save. Export your changes.');
+      setStatusMessage(DATABASE_REGISTRY ? 'Draft saved to the shared directory.' : 'Saved in this browser.');
+      return true;
+    } catch (error) { setStatusMessage(error instanceof Error ? error.message : 'Could not save.'); return false; }
   };
 
-  const handlePublish = (data: Data) => {
-    if (save(data)) setCurrentData(data);
+  const handlePublish = async (data: Data) => {
+    if (await save(data)) setCurrentData(data);
+  };
+  const handlePublicPublish = async () => {
+    if (!currentData) return;
+    if (!(await save(currentData))) return;
+    try { await shared.publish(); setStatusMessage('Public page published. A public rebuild may take a few minutes.'); }
+    catch (error) { setStatusMessage(error instanceof Error ? error.message : 'Could not publish public page.'); }
   };
 
-  const handleReset = () => {
-    if (!window.confirm('Restore this page to its default layout in this browser?')) return;
-    const fresh = resetPageLayout(validPage);
-    setCurrentData(fresh);
-    setEditorKey((k) => k + 1);
-    setStatusMessage('Page restored to its default layout.');
+  const handleReset = async () => {
+    if (!window.confirm('Restore this page to its default layout?')) return;
+    try {
+      if (DATABASE_REGISTRY) await shared.reset();
+      const fresh = DATABASE_REGISTRY ? initialData : resetPageLayout(validPage);
+      setCurrentData(fresh);
+      setEditorKey((k) => k + 1);
+      setStatusMessage('Page restored to its default layout.');
+    } catch (error) { setStatusMessage(error instanceof Error ? error.message : 'Could not reset page.'); }
   };
 
   const handleExportJson = () => {
@@ -105,13 +124,13 @@ export function EditorPage() {
         setStatusMessage('This file is not a valid layout for this page.');
         return;
       }
-      if (!savePageLayout(validPage, parsed)) {
-        setStatusMessage('Could not import this layout in this browser.');
+      if (!(await save(parsed))) {
+        setStatusMessage('Could not import this layout.');
         return;
       }
       setCurrentData(parsed);
       setEditorKey((value) => value + 1);
-      setStatusMessage('Layout imported and saved in this browser.');
+      setStatusMessage(DATABASE_REGISTRY ? 'Layout imported and saved to the shared directory.' : 'Layout imported and saved in this browser.');
     } catch {
       setStatusMessage('Could not read the selected JSON file.');
     } finally {
@@ -140,7 +159,7 @@ export function EditorPage() {
               {pageLabel(validPage, campuses, clubs)}
             </p>
             <p className="hidden truncate font-mono text-[11px] text-[#D4AF37] sm:block">
-              Changes are saved in this browser
+              {DATABASE_REGISTRY ? 'Changes are saved to the shared directory' : 'Changes are saved in this browser'}
             </p>
           </div>
         </div>
@@ -152,11 +171,13 @@ export function EditorPage() {
             <button type="button" onClick={handleExportJson} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[#F8FAFC] dark:hover:bg-[#162947]"><Download className="h-4 w-4" aria-hidden="true" />Export layout</button>
             <input ref={importInput} type="file" accept="application/json,.json" className="hidden" aria-label="Import layout JSON" onChange={(event) => void handleImportJson(event.target.files?.[0])} />
             <button type="button" onClick={() => importInput.current?.click()} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[#F8FAFC] dark:hover:bg-[#162947]"><Upload className="h-4 w-4" aria-hidden="true" />Import layout</button>
+            {DATABASE_REGISTRY && isAdmin && <button type="button" onClick={() => void handlePublicPublish()} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm hover:bg-[#F8FAFC] dark:hover:bg-[#162947]">Publish public page</button>}
           </div>
         </details>
       </header>
-      {statusMessage && <p role="status" className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2 text-sm text-[#0B2240] dark:border-[#1E3A5F] dark:bg-[#0E1C33] dark:text-white">{statusMessage}</p>}
-      {validPage.kind === 'credits' && <p className="border-b border-[#D4AF37]/40 bg-[#FFF8E6] px-4 py-2 text-xs leading-5 text-[#0B2240] dark:bg-[#132A43] dark:text-slate-100 sm:px-6">Select <strong>Credits &amp; Contributors</strong> in the preview, then open <strong>Contribution Areas</strong>. Each area contains its heading, description, and people. Changes save in this browser.</p>}
+      {(statusMessage || shared.error) && <p role={shared.error?'alert':'status'} className="border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2 text-sm text-[#0B2240] dark:border-[#1E3A5F] dark:bg-[#0E1C33] dark:text-white">{shared.error || statusMessage}</p>}
+      {DATABASE_REGISTRY && <p className="border-b border-[#D4AF37]/40 bg-[#FFF8E6] px-4 py-2 text-xs leading-5 text-[#0B2240] dark:bg-[#132A43] dark:text-slate-100 sm:px-6">The editor’s Publish button saves a draft. An administrator can publish it publicly from More actions.</p>}
+      {validPage.kind === 'credits' && <p className="border-b border-[#D4AF37]/40 bg-[#FFF8E6] px-4 py-2 text-xs leading-5 text-[#0B2240] dark:bg-[#132A43] dark:text-slate-100 sm:px-6">Select <strong>Credits &amp; Contributors</strong> in the preview, then open <strong>Contribution Areas</strong>. Each area contains its heading, description, and people. {DATABASE_REGISTRY?'Save the draft before publishing.':'Changes save in this browser.'}</p>}
 
       {/* Puck Drag-and-Drop Visual Editor */}
       <div className="flex-1 min-h-0">
@@ -166,7 +187,7 @@ export function EditorPage() {
           data={currentData || initialData}
           onChange={(updated) => {
             setCurrentData(updated);
-            save(updated);
+            if (!DATABASE_REGISTRY) void save(updated);
           }}
           onPublish={handlePublish}
         />

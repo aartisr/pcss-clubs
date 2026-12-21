@@ -14,7 +14,7 @@ For a plain-language view of the experience, components, and launch decisions, s
 - **Explore pages:** Open a campus hub or a club page with its available description, schedule, contacts, and related clubs.
 - **Shape every page:** Use Puck to edit the home, campus, credits, and club layouts. Optional blocks include announcements, leadership, achievements, photos, and resources.
 - **Grow the directory:** Add, edit, move, clone, or delete schools and clubs; import or export a registry snapshot as JSON.
-- **Prepare for publication:** The build generates route-specific HTML, structured data, `robots.txt`, and a sitemap for the checked-in records.
+- **Prepare for publication:** The build generates route-specific HTML, structured data, `robots.txt`, and a sitemap from checked-in records in browser mode or published database records in shared mode.
 - **Get help:** The [Support Center](src/pages/SupportPage.tsx) answers common questions. Signed-in school members can send club website requests from the site when [email delivery](docs/email-provider-setup.md) is configured; no email app opens. The team still reviews every request before a page is published.
 
 ## What is still a prototype
@@ -23,7 +23,7 @@ The checked-in directory contains **two example campuses and eight example clubs
 
 The public pages also show a small review notice with **To Be Approved** and **In Development** labels. Set `VITE_SITE_REVIEW_STATUS` to `both` (default), `approval`, `development`, or `off` for a deployment, then rebuild and redeploy. The same setting controls the client UI and generated HTML. The notice is an editorial status; it does not change the separate publication/indexing flag. Turn off each stage only when its real-world review or development work is complete.
 
-Registry and Puck edits save to **the current browser**, not to a shared database or a deployed site. Editing requires an authorized OIDC sign-in when [authentication](docs/authentication.md) is configured; otherwise the editor stays closed. The [central login setup](docs/central-login-setup.md) connects this portal to the shared login service; the [club site guide](docs/connect-club-sites-to-central-login.md) covers separately deployed sites. Publishing changes for everyone requires a reviewed code deployment or a future authenticated backend. `pcssclubs.org` is the configured production URL; this README does not imply the site is already live there.
+By default, registry and Puck edits save to **the current browser**. The optional [shared PostgreSQL backend](docs/registry-backend-implementation.md) stores drafts and published records across browsers. It requires migrations, database credentials, and an authorized OIDC sign-in; it has not been deployed to Neon by this repository change. The [central login setup](docs/central-login-setup.md) connects this portal to the shared login service; the [club site guide](docs/connect-club-sites-to-central-login.md) covers separately deployed sites. `pcssclubs.org` is the configured production URL; this README does not imply the site is already live there.
 
 ## Run and verify
 
@@ -38,6 +38,6 @@ Open `http://localhost:3000`. Run `npm run build` for type checks, Puck and regi
 
 ## Deploy and extend
 
-The project is configured for a Vercel Vite deployment from `dist`. See the [implementation status](docs/implementation-status.md), [release strategy](docs/environments-and-release.md), [Puck architecture](docs/puck-architecture.md), [registry architecture](docs/registry-architecture.md), [support design research](docs/support-center-research.md), [school-member experience research and plan](docs/member-experience-research-and-plan.md), [signed-in account display research](docs/account-identity-ux.md), and [performance and maintenance guide](docs/performance-and-maintenance.md).
+The project is configured for a Vercel Vite deployment from `dist`. The [docs index](docs/README.md) links the current setup, architecture, status, and release guides.
 
 Begun by [Aarti S Ravikumar](https://ai-aarti.com) of [PCSS II](https://saugus.pioneercss.org) in service of the PCSS club community. The [credits page](credits/index.html) recognizes everyone whose confirmed work helps it grow.
