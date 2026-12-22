@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "tsx watch src/server/index.ts",
     "start": "node --import tsx src/server/index.ts",
-    "build": "vite build && node --import tsx scripts/generate-search-pages.ts",
+    "build": "node --import tsx scripts/prepare-registry-build.ts && vite build && node --import tsx scripts/generate-search-pages.ts",
     "prebuild": "npm run check:build-deps && npm run check:production-auth && npm run check:deployment-config && npm run check:email-config && npm run lint && npm test && npm run check:functions",
     "check:build-deps": "node scripts/check-build-deps.cjs",
     "check:production-auth": "node --import tsx scripts/check-production-auth.ts",

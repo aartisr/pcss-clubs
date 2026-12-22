@@ -15,7 +15,7 @@ The repository builds a Vite site for Vercel. `main` is the intended production 
 3. Configure [central login](central-login-setup.md) and [database mode](registry-backend-implementation.md) with separate credentials for each environment. Keep database URLs, OIDC secrets, administrator subjects, and deploy hook server-side. `VITE_` values are public.
 4. Keep `REGISTRY_PUBLICATION_ENABLED` and `VITE_REGISTRY_PUBLICATION_ENABLED` false, and keep indexing disabled while records remain examples. Configure `VERCEL_DEPLOY_HOOK_URL` before enabling publication.
 
-The Production build now fails early unless `VITE_REGISTRY_BACKEND=database`, `VITE_PUBLIC_ENV=production`, `DATABASE_URL` is a PostgreSQL URL, and the publication flags agree. If publication is enabled, it also requires administrator subject IDs and an HTTPS deploy hook. The separate sign-in preflight requires valid OIDC settings. Migrations and seed review happen before deployment; the build does not run migrations.
+The Production build now fails early unless `VITE_REGISTRY_BACKEND=database`, `VITE_PUBLIC_ENV=production`, `DATABASE_URL` is a PostgreSQL URL, and the publication flags agree. If publication is enabled, it also requires administrator subject IDs and an HTTPS deploy hook. The separate sign-in preflight requires valid OIDC settings. The build applies pending registry migrations before generating pages. `DATABASE_URL_DIRECT` is preferred for that step; if provided, it must target the same database and role as `DATABASE_URL`. Review and seed approved content separately; the build does not seed or publish records.
 
 ## Staging acceptance
 
