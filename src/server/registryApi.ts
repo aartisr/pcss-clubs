@@ -11,7 +11,7 @@ export async function registryHandler(request: Request): Promise<Response> {
     if (request.method === 'GET') {
       const editor = editorSession(request);
       const params=new URL(request.url).searchParams;
-      if (params.get('view') === 'permissions') return Response.json({editor:Boolean(editor),admin:Boolean(editor?.admin)},{headers});
+      if (params.get('view') === 'permissions') return Response.json({editor:Boolean(editor),admin:Boolean(editor?.admin),subject:editor?.sub ?? null},{headers});
       return Response.json(params.has('view') ? await registry.query(params,Boolean(editor),Boolean(editor?.admin)) : await registry.snapshot(Boolean(editor)),{headers});
     }
     if (request.method !== 'POST') return Response.json({code:'METHOD_NOT_ALLOWED'},{status:405,headers});
