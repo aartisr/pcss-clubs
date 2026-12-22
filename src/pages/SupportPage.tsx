@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, Compass, Mail, Search, Send, UsersRound } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, ChevronDown, Compass, LoaderCircle, Mail, Search, Send, UsersRound } from 'lucide-react';
 import { SiteShell } from '../components/SiteShell';
 import { useAuth } from '../context/AuthContext';
 import { useRegistry } from '../context/RegistryContext';
@@ -119,7 +119,8 @@ export function SupportPage() {
                   <label className="block text-sm font-semibold text-[#0B2240] dark:text-white">What should the website help students do?<span aria-hidden="true"> *</span><textarea required maxLength={700} rows={4} value={purpose} onChange={(event) => setPurpose(event.target.value)} placeholder="Share your goal, activities, or what students should be able to find." className="mt-2 block w-full resize-y rounded-xl border border-[#CBD5E1] bg-white px-3 py-3 text-sm leading-6 text-[#0B2240] dark:border-[#1E3A5F] dark:bg-[#071120] dark:text-white" /></label>
                   <p className="text-xs leading-5 text-[#64748B] dark:text-slate-300">Please leave out private student details and photos. A request does not approve a club or publish a page.</p>
                   {(formError || request.error) && <p role="alert" className="rounded-xl bg-[#FFF4F2] p-3 text-sm font-semibold text-[#8B1E24] dark:bg-[#3B2026] dark:text-[#FCA5A5]">{formError || request.error}{request.error.includes('sign-in has ended') && <button type="button" onClick={() => void auth.signIn('/support#request-club-site')} className="ml-2 underline underline-offset-2">Sign in again</button>}{request.errorCode === 'EMAIL_SETUP_REQUIRED' && <a href="#corrections" className="ml-2 underline underline-offset-2">Contact the portal team</a>}</p>}
-                  <button type="submit" disabled={request.pending} className="site-action inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#8B1E24] px-5 py-3 text-sm font-bold text-white hover:bg-[#A61C24] disabled:opacity-60"><Send className="h-4 w-4" aria-hidden="true" />{request.pending ? 'Sending request…' : 'Send request'}</button>
+                  <button type="submit" disabled={request.pending} className="site-action inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#8B1E24] px-5 py-3 text-sm font-bold text-white hover:bg-[#A61C24] disabled:opacity-60">{request.pending ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}{request.pending ? 'Sending request…' : 'Send request'}</button>
+                  <p role="status" aria-live="polite" className="text-sm text-[#475569] dark:text-slate-300">{request.pending ? 'Sending your request to the email service. Please wait.' : ''}</p>
                 </form> : <div className="max-w-lg">
                   <p className="font-display text-xl font-bold text-[#0B2240] dark:text-white">{auth.authenticated ? 'Use an eligible school account' : 'Sign in to make a request'}</p>
                   <p className="mt-3 text-sm leading-7 text-[#475569] dark:text-slate-300">{auth.authenticated ? 'This account cannot request a club website. Choose a school account with an email address so the team can follow up.' : 'Club website requests are for signed-in school members, so the team knows how to follow up. You can browse the answers above without signing in.'}</p>

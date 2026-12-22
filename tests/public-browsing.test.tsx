@@ -7,6 +7,7 @@ import { GuestAccessChoice } from '../src/components/member/GuestAccessChoice';
 import { AuthFeedback } from '../src/components/AuthFeedback';
 import { AuthNavControl } from '../src/components/AuthNavControl';
 import { SaveClubButton } from '../src/components/SaveClubButton';
+import { ActionFeedback } from '../src/components/ActionFeedback';
 import { authOutcomeMessage } from '../src/data/authOutcome';
 import { LegalPage } from '../src/pages/LegalPage';
 import { PRIVACY_PAGE } from '../src/data/legalPages';
@@ -81,6 +82,24 @@ test('the shared save control exposes its current state in both placements', () 
   assert.match(saved, />Saved<\/button>/);
   assert.match(available, /aria-pressed="false"/);
   assert.match(available, /Save for later/);
+});
+
+test('action feedback distinguishes pending, saved, and failed updates for assistive technology', () => {
+  const pending = renderToStaticMarkup(<ActionFeedback pending="Saving changes to the directory…" />);
+  assert.match(pending, /role="status"/);
+  assert.match(pending, /aria-live="polite"/);
+  assert.match(pending, /Saving changes to the directory/);
+  assert.match(pending, /animate-spin/);
+
+  const success = renderToStaticMarkup(<ActionFeedback message="Changes saved to the shared directory." />);
+  assert.match(success, /role="status"/);
+  assert.match(success, /Changes saved to the shared directory/);
+  assert.doesNotMatch(success, /animate-spin/);
+
+  const failure = renderToStaticMarkup(<ActionFeedback message="School changed since you opened it." error />);
+  assert.match(failure, /role="alert"/);
+  assert.match(failure, /aria-live="assertive"/);
+  assert.match(failure, /School changed since you opened it/);
 });
 
 test('privacy operator role links to the named credit without leaving the site', () => {

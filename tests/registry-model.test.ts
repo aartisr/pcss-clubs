@@ -7,6 +7,7 @@ import { filterClubs, totalClubMembers } from '../src/data/registrySelectors';
 import { createDefaultPageData, editorPath, pageExists, pagePath } from '../src/puck/pageModel';
 import { emptyCampusDraft, emptyClubDraft } from '../src/data/registryDrafts';
 import { SCHOOL_FIELDS, CLUB_FIELDS } from '../src/components/RegistryFields';
+import { SCHOOL_EDITABLE_KEYS, CLUB_EDITABLE_KEYS, editableRegistryDraft } from '../src/shared/registryEditableFields';
 import { createRegistrySnapshot, parseRegistrySnapshot } from '../src/data/registrySnapshot';
 import { refreshSeedClubDetails } from '../src/data/registryMigrations';
 
@@ -71,6 +72,37 @@ describe('plug-and-play school and club records', () => {
   it('keeps add and edit forms complete when the record schema changes', () => {
     assert.deepEqual(SCHOOL_FIELDS.map((field) => field.key).sort(), Object.keys(emptyCampusDraft()).sort());
     assert.deepEqual(CLUB_FIELDS.map((field) => field.key).sort(), Object.keys(emptyClubDraft('pcss1')).sort());
+    assert.deepEqual(SCHOOL_FIELDS.map((field) => field.key), SCHOOL_EDITABLE_KEYS);
+    assert.deepEqual(CLUB_FIELDS.map((field) => field.key), CLUB_EDITABLE_KEYS);
+  });
+
+  it('sends only editable fields when a database record has legacy metadata', () => {
+    const club = { ...INITIAL_CLUBS[0], version: 4, status: 'published', legacyId: 'club-old-id' };
+    const draft = editableRegistryDraft('club', club);
+    assert.deepEqual(Object.keys(draft).sort(), CLUB_FIELDS.map((field) => field.key).sort());
+    assert.equal(draft.name, club.name);
+    assert.equal('legacyId' in draft, false);
+    assert.equal('version' in draft, false);
+    assert.equal('status' in draft, false);
+    const school = editableRegistryDraft('school', { ...INITIAL_CAMPUSES[0], version: 2, status: 'published' });
+    assert.deepEqual(Object.keys(school).sort(), SCHOOL_FIELDS.map((field) => field.key).sort());
+    assert.equal('id' in school, false);
+    assert.equal('subdomain' in school, false);
+  });
+
+  it('does not copy future, inherited, or missing fields into an update', () => {
+    const inherited = Object.create({ name: 'Inherited name' }) as Record<string, unknown>;
+    inherited.id = 'internal-id';
+    inherited.legacyId = 'old-id';
+    inherited.memberCount = 5;
+    inherited.futureServerField = 'private';
+    assert.deepEqual(editableRegistryDraft('club', inherited), { memberCount: 5 });
+
+    const source = Object.freeze({ ...INITIAL_CLUBS[0], legacyId: 'legacy', version: 8 });
+    const draft = editableRegistryDraft('club', source);
+    draft.name = 'Edited name';
+    assert.equal(source.name, INITIAL_CLUBS[0].name);
+    assert.equal(draft.slug, source.slug);
   });
 
   it('round trips complete snapshots and rejects incompatible or corrupt imports', () => {

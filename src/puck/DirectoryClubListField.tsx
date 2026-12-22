@@ -63,7 +63,7 @@ export function DirectoryClubListField({ value, onChange, readOnly }: Props) {
       </div>)}
     </div>
     {visible.length > visibleCount && <button type="button" onClick={() => setVisibleCount((count) => count + 40)} className="w-full rounded border px-3 py-2 text-xs font-semibold">Show more clubs</button>}
-    <button type="button" disabled={readOnly} onClick={() => setDrawerOpen(true)} className="w-full rounded-lg bg-[#0B2240] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Add or edit club details</button>
+    <button type="button" disabled={readOnly} onClick={() => setDrawerOpen(true)} className="w-full rounded-lg bg-[#0B2240] px-3 py-2 text-xs font-semibold text-white disabled:opacity-40">Manage clubs, including archive</button>
     <p className="text-xs text-slate-500">{DATABASE_REGISTRY?'Changes save as shared drafts. Public updates need administrator publication.':'Changes are saved in this browser. Public updates need deployment.'}</p>
     {drawerOpen && createPortal(<Suspense fallback={null}><AddEntityDrawer open onClose={() => setDrawerOpen(false)} initialTab="manage" defaultCampusSlug={page.kind === 'campus' ? page.campusSlug : undefined} /></Suspense>, document.body)}
   </div>;

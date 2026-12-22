@@ -2,6 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Campus, Club } from '../data/registry.js';
 import { campusHostname, clubHostname } from '../data/registryModel.js';
 import { parseRegistrySnapshot } from '../data/registrySnapshot.js';
+import { SCHOOL_EDITABLE_KEYS, CLUB_EDITABLE_KEYS } from '../shared/registryEditableFields.js';
 import { getPool, transaction, fail, str, safeSlug, event, type Db, type Row } from './registryDbCore.js';
 export { registryConfigured, closeRegistryPool, registryReady } from './registryDbCore.js';
 
@@ -91,7 +92,8 @@ export async function registryQuery(params: URLSearchParams, includeDrafts: bool
   const bind=(value:unknown)=>{args.push(value);return `$${args.length}`;};
   const status=params.get('status');
   if (status && !['draft','published','archived'].includes(status)) fail('VALIDATION','Invalid status.');
-  if (status==='archived' && !admin) fail('FORBIDDEN','Administrator access required.');
+  if (status==='archived' && !includeDrafts) fail('FORBIDDEN','Editor access required.');
+  if (status==='archived' && view==='schools' && !admin) fail('FORBIDDEN','Administrator access required.');
   if (!includeDrafts) where.push(view==='schools' ? "s.status='published'" : "c.status='published' AND s.status='published'");
   else if (status) where.push(view==='schools' ? `s.status=${bind(status)}` : `c.status=${bind(status)}`);
   else where.push(view==='schools' ? "s.status<>'archived'" : "c.status<>'archived' AND s.status<>'archived'");
@@ -152,10 +154,10 @@ export async function registryAliases(): Promise<Array<{path:string;canonicalPat
 function assertObject(value: unknown): asserts value is Row { if (!value || typeof value !== 'object' || Array.isArray(value)) fail('VALIDATION', 'Expected an object.'); }
 function entityId(value:unknown):string { const id=str(value,'id',100,true); if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) fail('VALIDATION','Invalid ID.'); return id; }
 function expectedVersion(value: unknown): number { if (!Number.isSafeInteger(value) || Number(value) < 1) fail('VALIDATION', 'A valid version is required.'); return Number(value); }
-function knownKeys(value: Row, keys: string[]) { for (const key of Object.keys(value)) if (!keys.includes(key)) fail('VALIDATION', `Unknown field: ${key}.`); }
-const schoolFields = ['slug','name','shortName','city','address','gradesServed','themeColor','foundedYear'];
-const clubFields = ['slug','campusSlug','name','category','shortDescription','advisorName','advisorEmail','studentLead','meetingDays','meetingTime','roomNumber','memberCount','coverImage','openEnrollment'];
-function fields(value: Row, allowed: string[]): Row { return Object.fromEntries(allowed.filter((key) => value[key] !== undefined).map((key) => [key, value[key]])); }
+function knownKeys(value: Row, keys: readonly string[]) { for (const key of Object.keys(value)) if (!keys.includes(key)) fail('VALIDATION', `Unknown field: ${key}.`); }
+const schoolFields = SCHOOL_EDITABLE_KEYS;
+const clubFields = CLUB_EDITABLE_KEYS;
+function fields(value: Row, allowed: readonly string[]): Row { return Object.fromEntries(allowed.filter((key) => value[key] !== undefined).map((key) => [key, value[key]])); }
 function schoolInput(input: unknown): Omit<Campus, 'id' | 'subdomain'> {
   assertObject(input);
   knownKeys(input, schoolFields);
@@ -198,7 +200,7 @@ export type RegistryCommand = { action: string; input?: unknown; id?: string; ve
 export async function registryCommand(command: RegistryCommand, actor: string, admin: boolean, idempotencyKey?: string): Promise<unknown> {
   if (!command || typeof command !== 'object') fail('VALIDATION', 'Invalid command.');
   const { action } = command;
-  if (['archiveSchool','archiveClub','restoreSchool','restoreClub','import','publishSchool','publishClub'].includes(action) && !admin) fail('FORBIDDEN', 'Administrator access required.');
+  if (['archiveSchool','restoreSchool','import','publishSchool','publishClub'].includes(action) && !admin) fail('FORBIDDEN', 'Administrator access required.');
   const db=await getPool().connect();
   try {
     await db.query('BEGIN');
@@ -214,14 +216,14 @@ export async function registryCommand(command: RegistryCommand, actor: string, a
         await db.query('COMMIT'); return existing.rows[0].response_json;
       }
     }
-    const result=await performRegistryCommand(db,command,actor);
+    const result=await performRegistryCommand(db,command,actor,admin);
     if (key) await db.query('UPDATE idempotency_requests SET response_json=$4 WHERE actor_subject=$1 AND operation=$2 AND key=$3',[actor,action,key,JSON.stringify(result)]);
     await db.query('UPDATE registry_state SET revision=revision+1 WHERE id=true');
     await db.query('COMMIT'); return result;
   } catch (error) { await db.query('ROLLBACK'); throw error; }
   finally { db.release(); }
 }
-async function performRegistryCommand(db:Db, command:RegistryCommand, actor:string):Promise<unknown> {
+async function performRegistryCommand(db:Db, command:RegistryCommand, actor:string,admin:boolean):Promise<unknown> {
     const {action,id,input}=command;
     if (action === 'createSchool') {
       const data = schoolInput(input); const newId = randomUUID();
@@ -248,7 +250,7 @@ async function performRegistryCommand(db:Db, command:RegistryCommand, actor:stri
       const dependents = await db.query("SELECT count(*)::int AS n FROM clubs WHERE school_id=$1 AND status<>'archived'", [id]);
       if (dependents.rows[0].n) fail('DEPENDENTS_EXIST', `${dependents.rows[0].n} clubs still belong to this school.`);
       if (active.rows.length <= 1) fail('DEPENDENTS_EXIST','Keep at least one school.');
-      await db.query("UPDATE schools SET status='archived',version=version+1,updated_at=now() WHERE id=$1",[id]); await event(db,actor,action,'school',id!); return { ok:true };
+      await db.query("UPDATE schools SET status='archived',version=version+1,updated_at=now() WHERE id=$1",[id]); await event(db,actor,action,'school',id!); return { ok:true,wasPublished:previous.status==='published' };
     }
     if (action === 'restoreSchool' || action === 'publishSchool') {
       const previous = await db.query('SELECT * FROM schools WHERE id=$1 FOR UPDATE',[entityId(id)]);
@@ -293,7 +295,8 @@ async function performRegistryCommand(db:Db, command:RegistryCommand, actor:stri
     if (action === 'archiveClub') {
       const previous=await clubById(db,entityId(id));
       if (Number(previous.version)!==expectedVersion(command.version)) fail('VERSION_CONFLICT','Club changed since you opened it.');
-      await db.query("UPDATE clubs SET status='archived',version=version+1,updated_at=now() WHERE id=$1",[id]); await event(db,actor,action,'club',id!); return {ok:true};
+      if (previous.status==='published' && !admin) fail('FORBIDDEN','Administrator access required to archive a published club.');
+      await db.query("UPDATE clubs SET status='archived',version=version+1,updated_at=now() WHERE id=$1",[id]); await event(db,actor,action,'club',id!); return {ok:true,wasPublished:previous.status==='published'};
     }
     if (action === 'restoreClub' || action === 'publishClub') {
       const previous = await db.query('SELECT * FROM clubs WHERE id=$1 FOR UPDATE',[entityId(id)]);
@@ -301,6 +304,10 @@ async function performRegistryCommand(db:Db, command:RegistryCommand, actor:stri
       if (Number(previous.rows[0].version) !== expectedVersion(command.version)) fail('VERSION_CONFLICT','Club changed since you opened it.');
       if (action==='restoreClub' && previous.rows[0].status!=='archived') fail('VALIDATION','Only an archived club can be restored.');
       if (action==='publishClub' && previous.rows[0].status!=='draft') fail('VALIDATION','Only a draft club can be published.');
+      if (action==='restoreClub') {
+        const parent=await db.query('SELECT status FROM schools WHERE id=$1',[previous.rows[0].school_id]);
+        if (parent.rows[0]?.status==='archived') fail('DEPENDENTS_EXIST','Restore the school before restoring this club.');
+      }
       if (action === 'publishClub') {
         if (process.env.REGISTRY_PUBLICATION_ENABLED !== 'true') fail('PUBLICATION_BLOCKED','Publication has not been enabled.');
         const parent = await db.query('SELECT status FROM schools WHERE id=$1',[previous.rows[0].school_id]);

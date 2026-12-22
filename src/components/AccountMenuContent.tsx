@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRightLeft, Compass, Edit3, LogOut } from 'lucide-react';
+import { ArrowRightLeft, Compass, Edit3, LoaderCircle, LogOut } from 'lucide-react';
 import { AUTH_COPY } from '../data/authCopy';
 
 interface AccountMenuContentProps {
@@ -27,7 +27,8 @@ export function AccountMenuContent({ user, canEdit, signingOut, signOutError, on
       </nav>
       <div className="mt-2 border-t border-slate-200 pt-2 dark:border-slate-700">
         <button type="button" onClick={onUseAnotherAccount} disabled={signingOut} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm font-semibold text-[#0B2240] hover:bg-slate-100 disabled:opacity-50 dark:text-white dark:hover:bg-[#102A43]"><ArrowRightLeft className="h-4 w-4" aria-hidden="true" />{AUTH_COPY.switchSchoolAccount}</button>
-        <button type="button" onClick={onSignOut} disabled={signingOut} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm font-semibold text-[#0B2240] hover:bg-slate-100 disabled:opacity-50 dark:text-white dark:hover:bg-[#102A43]"><LogOut className="h-4 w-4" aria-hidden="true" />{signingOut ? 'Signing out…' : 'Sign out'}</button>
+        <button type="button" onClick={onSignOut} disabled={signingOut} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left text-sm font-semibold text-[#0B2240] hover:bg-slate-100 disabled:opacity-50 dark:text-white dark:hover:bg-[#102A43]">{signingOut ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <LogOut className="h-4 w-4" aria-hidden="true" />}{signingOut ? 'Signing out…' : 'Sign out'}</button>
+        <span role="status" aria-live="polite" className="sr-only">{signingOut ? 'Signing out of Pioneer Clubs.' : ''}</span>
         {signOutError && <p role="alert" className="px-2 py-1 text-xs font-semibold text-[#8B1E24] dark:text-[#FCA5A5]">We could not sign you out. Please try again.</p>}
         <p className="px-2 pt-1 text-xs leading-5 text-slate-500 dark:text-slate-400">Signing out here does not sign you out of Google.</p>
       </div>

@@ -76,6 +76,21 @@ test('club website status function loads through native Node ESM', async () => {
   assert.deepEqual(await response.json(), { available: false, status: 'unknown' });
 });
 
+test('registry and layout functions load and fail clearly without database configuration', async () => {
+  await withEnvironment({}, (key) => key === 'DATABASE_URL', async () => {
+    for (const [filename, methods] of [
+      ['registry', ['GET', 'POST']],
+      ['registry-layout', ['GET', 'PUT', 'DELETE', 'POST']],
+    ] as const) {
+      const module = await import(pathToFileURL(path.join(emittedRoot, 'api', `${filename}.js`)).href) as Record<string, (request: Request) => Promise<Response>>;
+      for (const method of methods) assert.equal(typeof module[method], 'function');
+      const response = await module.GET(new Request(`${origin}/api/${filename}`));
+      assert.equal(response.status, 503, filename);
+      assert.equal(response.headers.get('cache-control'), 'no-store', filename);
+    }
+  });
+});
+
 test('club request function loads through native Node ESM across deployment configurations', async () => {
   const module = await import(pathToFileURL(path.join(emittedRoot, 'api/club-site-requests.js')).href);
   assert.equal(typeof module.POST, 'function');

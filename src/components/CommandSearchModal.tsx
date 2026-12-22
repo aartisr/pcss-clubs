@@ -96,7 +96,9 @@ export function CommandSearchModal({ open, onClose }: CommandSearchModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Global club search"
-      onClick={onClose}
+      onPointerDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
     >
       <div
         className="site-card flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0E1C33] sm:max-h-[calc(100dvh-6rem)]"

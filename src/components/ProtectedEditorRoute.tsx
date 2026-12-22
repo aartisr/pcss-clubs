@@ -3,16 +3,16 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useRegistry } from '../context/RegistryContext';
 import { pagePath, parseEditorPath } from '../puck/pageModel';
-import { EditorLanding } from './EditorLanding';
 import { AUTH_COPY } from '../data/authCopy';
 
+const EditorLanding = lazy(() => import('./EditorLanding').then((module) => ({ default: module.EditorLanding })));
 const EditorPage = lazy(() => import('../pages/EditorPage').then((module) => ({ default: module.EditorPage })));
 
 export function ProtectedEditorRoute() {
   const auth = useAuth();
   const location = useLocation();
   const { campuses } = useRegistry();
-  if (auth.canEdit) return location.pathname === '/editor' ? <EditorLanding /> : <Suspense fallback={<p className="p-8">Opening editor…</p>}><EditorPage /></Suspense>;
+  if (auth.canEdit) return <Suspense fallback={<p className="p-8">Opening editor…</p>}>{location.pathname === '/editor' ? <EditorLanding /> : <EditorPage />}</Suspense>;
 
   const publicPage = parseEditorPath(location.pathname, campuses);
   const returnPath = publicPage ? pagePath(publicPage) : '/';

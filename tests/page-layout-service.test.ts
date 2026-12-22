@@ -46,8 +46,21 @@ test('the Puck client uses the same page identity and version across reads and w
   const document = { root: { props: {} }, content: [{ type: 'ClubHero', props: { id: 'hero' } }] };
   assert.equal((await client.read(page)).version, 3);
   assert.equal((await client.save(page, document, 3)).version, 4);
+  assert.equal((await client.publish(page, 4)).version, 4);
   assert.deepEqual(requests, [
     { url: '/api/registry-layout?kind=club&campusSlug=pcss1&clubSlug=robotics', method: 'GET', body: null },
     { url: '/api/registry-layout?kind=club&campusSlug=pcss1&clubSlug=robotics', method: 'PUT', body: { data: document, version: 3 } },
+    { url: '/api/registry-layout?kind=club&campusSlug=pcss1&clubSlug=robotics', method: 'POST', body: { version: 4 } },
   ]);
+});
+
+test('a failed draft save reports the server error and never starts public publication', async () => {
+  const methods: string[] = [];
+  const fetcher = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    methods.push(init?.method || 'GET');
+    return Response.json({ error: 'Page changed since you opened it.' }, { status: 412 });
+  }) as typeof fetch;
+  const client = createHttpPageLayoutClient(fetcher);
+  await assert.rejects(client.save({ kind: 'credits' }, { root: { props: {} }, content: [] }, 2), /Page changed since you opened it/);
+  assert.deepEqual(methods, ['PUT']);
 });

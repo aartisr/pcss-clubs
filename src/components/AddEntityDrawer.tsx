@@ -16,6 +16,7 @@ import { campusHostname, clubHostname, normalizeSlug } from '../data/registryMod
 import { emptyCampusDraft, emptyClubDraft, type CampusDraft, type ClubDraft } from '../data/registryDrafts';
 import { RegistryFields } from './RegistryFields';
 import { ManageRegistryPanel } from './ManageRegistryPanel';
+import { ActionFeedback } from './ActionFeedback';
 import { fetchRegistry, sendRegistryCommand } from '../data/registryApi';
 import { migrateBrowserLayouts } from '../data/migrateBrowserLayouts';
 
@@ -65,6 +66,9 @@ export function AddEntityDrawer({
 
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [busyAction, setBusyAction] = useState<'club' | 'campus' | 'associate' | 'import' | 'migrate' | null>(null);
+  const [manageBusy, setManageBusy] = useState(false);
+  const drawerBusy = Boolean(busyAction) || manageBusy;
 
   useEffect(() => {
     if (open) {
@@ -81,14 +85,14 @@ export function AddEntityDrawer({
   useEffect(() => {
     if (!open) return;
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !drawerBusy) {
         e.preventDefault();
         onClose();
       }
     }
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [open, onClose]);
+  }, [open, onClose, drawerBusy]);
 
   useEffect(() => { if (open && databaseMode && !registryComplete) void refreshFromServer().catch(() => {}); }, [open,databaseMode,registryComplete,refreshFromServer]);
 
@@ -97,7 +101,8 @@ export function AddEntityDrawer({
 
   const handleSubmitCampus = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    if (busyAction) return;
+    setError(''); setSuccessMsg(''); setBusyAction('campus');
     try {
       const created = databaseMode
         ? await sendRegistryCommand<{ slug: string }>({ action:'createSchool', input:campusDraft })
@@ -107,11 +112,13 @@ export function AddEntityDrawer({
       onCreatedCampus?.(created.slug);
       onClose();
     } catch (error) { setError(error instanceof Error ? error.message : 'Could not add school.'); }
+    finally { setBusyAction(null); }
   };
 
   const handleSubmitClub = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError('');
+    if (busyAction) return;
+    setError(''); setSuccessMsg(''); setBusyAction('club');
     try {
       const created = databaseMode
         ? await sendRegistryCommand<Club>({ action:'createClub', input:clubDraft })
@@ -121,10 +128,12 @@ export function AddEntityDrawer({
       onCreatedClub?.(created.campusSlug, created.slug, created);
       onClose();
     } catch (error) { setError(error instanceof Error ? error.message : 'Could not add club.'); }
+    finally { setBusyAction(null); }
   };
 
   const handleAssociateClub = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyAction) return;
     setError('');
     setSuccessMsg('');
 
@@ -133,6 +142,7 @@ export function AddEntityDrawer({
       return;
     }
 
+    setBusyAction('associate');
     let result: Club | null;
     try {
       result = databaseMode
@@ -140,6 +150,7 @@ export function AddEntityDrawer({
         : associateClubWithCampus(sourceClubId, targetCampusSlug, associateMode);
       if (databaseMode) await refreshFromServer();
     } catch (error) { setError(error instanceof Error ? error.message : 'Could not move or clone club.'); return; }
+    finally { setBusyAction(null); }
     if (!result) {
       setError(
         'Cannot associate: a club with the same subdomain slug already exists at that campus.'
@@ -166,12 +177,14 @@ export function AddEntityDrawer({
   };
 
   const handleImportSnapshot = async () => {
+    if (busyAction) return;
     setError('');
     setSuccessMsg('');
     if (!importJson.trim()) {
       setError('Paste a valid registry JSON payload first.');
       return;
     }
+    setBusyAction('import');
     if (databaseMode) {
       try {
         const dryRun = await sendRegistryCommand<{schools:number;clubs:number;conflicts:string[];revision:number}>({action:'import',snapshot:importJson,dryRun:true});
@@ -183,23 +196,27 @@ export function AddEntityDrawer({
         setImportJson('');
         setSuccessMsg(`Imported ${dryRun.clubs} draft clubs into the shared directory.`);
       } catch (error) { setError(error instanceof Error ? error.message : 'Import failed.'); }
+      finally { setBusyAction(null); }
       return;
     }
-    const res = importRegistrySnapshot(importJson);
-    if (!res.ok) {
-      setError(res.error || 'Import failed.');
-      return;
-    }
-    setImportJson('');
-    setSuccessMsg(`Imported registry cleanly (${res.count} clubs active).`);
+    try {
+      const res = importRegistrySnapshot(importJson);
+      if (!res.ok) { setError(res.error || 'Import failed.'); return; }
+      setImportJson('');
+      setSuccessMsg(`Imported registry cleanly (${res.count} clubs active).`);
+    } catch (error) { setError(error instanceof Error ? error.message : 'Import failed.'); }
+    finally { setBusyAction(null); }
   };
   const handleMigrateLayouts = async () => {
+    if (busyAction) return;
     if (!window.confirm('Copy valid layouts from this browser to empty shared draft pages? Existing shared layouts will be skipped.')) return;
+    setBusyAction('migrate'); setError(''); setSuccessMsg('');
     try {
       const result=await migrateBrowserLayouts(campuses,clubs);
       setSuccessMsg(`Copied ${result.imported} draft layouts; skipped ${result.skipped}.`);
       setError('');
     } catch (error) { setError(error instanceof Error?error.message:'Could not copy browser layouts.'); }
+    finally { setBusyAction(null); }
   };
 
   return (
@@ -208,7 +225,13 @@ export function AddEntityDrawer({
       role="dialog"
       aria-modal="true"
       aria-label="Registry and school administration"
-      onClick={onClose}
+      onPointerDown={(event) => {
+        event.stopPropagation();
+        if (event.target === event.currentTarget && !drawerBusy) onClose();
+      }}
+      onMouseDown={(event) => event.stopPropagation()}
+      onDragStart={(event) => event.stopPropagation()}
+      onClick={(event) => event.stopPropagation()}
     >
       <div
         className="site-card flex h-[100dvh] w-full max-w-lg flex-col border-l border-[#E2E8F0] bg-white shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0E1C33]"
@@ -225,6 +248,7 @@ export function AddEntityDrawer({
           </div>
           <button
             type="button"
+            disabled={drawerBusy}
             onClick={onClose}
             aria-label="Close drawer"
             className="shrink-0 p-2 rounded-lg text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-[#F1F5F9] dark:hover:bg-white/10 transition-colors"
@@ -237,6 +261,7 @@ export function AddEntityDrawer({
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 bg-[#F1F5F9] dark:bg-[#071120] border border-transparent dark:border-[#1E3A5F] rounded-lg">
             <button
               type="button"
+              disabled={drawerBusy}
               onClick={() => {
                 setMode('club');
                 setError('');
@@ -252,13 +277,15 @@ export function AddEntityDrawer({
             </button>
             <button
               type="button"
+              disabled={drawerBusy}
               onClick={() => { setMode('manage'); setError(''); setSuccessMsg(''); }}
               className={`py-2 px-1 rounded-md text-xs font-semibold transition-colors ${mode === 'manage' ? 'bg-white dark:bg-[#0E1C33] text-[#0B2240] dark:text-white shadow-xs' : 'text-[#64748B] dark:text-slate-400 hover:text-[#1E293B] dark:hover:text-white'}`}
             >
-              Manage
+              Manage clubs
             </button>
             <button
               type="button"
+              disabled={drawerBusy}
               onClick={() => {
                 setMode('campus');
                 setError('');
@@ -274,6 +301,7 @@ export function AddEntityDrawer({
             </button>
             <button
               type="button"
+              disabled={drawerBusy}
               onClick={() => {
                 setMode('associate');
                 setError('');
@@ -291,23 +319,6 @@ export function AddEntityDrawer({
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 p-3 rounded-lg bg-[#FEF2F2] dark:bg-[#8B1E24]/25 border border-[#FECACA] dark:border-[#8B1E24]/60 text-xs font-medium text-[#991B1B] dark:text-[#FCA5A5]"
-            >
-              {error}
-            </div>
-          )}
-          {successMsg && (
-            <div
-              role="status"
-              className="mb-4 p-3 rounded-lg bg-[#ECFDF5] dark:bg-emerald-950/60 border border-[#A7F3D0] dark:border-emerald-700/60 text-xs font-medium text-[#065F46] dark:text-emerald-300"
-            >
-              {successMsg}
-            </div>
-          )}
-
           {mode === 'club' && (
             <form id="add-club-form" onSubmit={handleSubmitClub} className="space-y-4">
               <p className="text-xs text-[#64748B] dark:text-slate-400">Enter verified details. Unknown contact or meeting fields can stay blank.</p>
@@ -403,9 +414,10 @@ export function AddEntityDrawer({
 
                 <button
                   type="submit"
+                  disabled={Boolean(busyAction)}
                   className="w-full py-2 px-4 rounded-lg text-xs font-semibold bg-[#0B2240] dark:bg-[#1E3A5F] text-white hover:bg-[#102A43] dark:hover:bg-[#284B78] transition-colors"
                 >
-                  Apply School Association
+                  {busyAction === 'associate' ? 'Applying association…' : 'Apply School Association'}
                 </button>
               </form>
 
@@ -421,6 +433,7 @@ export function AddEntityDrawer({
                   </div>
                   <button
                     type="button"
+                    disabled={Boolean(busyAction)}
                     onClick={handleDownloadSnapshot}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold border border-[#CBD5E1] dark:border-[#1E3A5F] text-[#1E293B] dark:text-slate-100 hover:border-[#0B2240] dark:hover:border-slate-400 transition-colors whitespace-nowrap"
                   >
@@ -438,22 +451,26 @@ export function AddEntityDrawer({
                 />
                 <button
                   type="button"
+                  disabled={Boolean(busyAction)}
                   onClick={handleImportSnapshot}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold bg-[#8B1E24] text-white hover:bg-[#A61C24] transition-colors"
                 >
                   <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Import Registry JSON</span>
+                  <span>{busyAction === 'import' ? 'Importing…' : 'Import Registry JSON'}</span>
                 </button>
-                {databaseMode && <button type="button" onClick={() => void handleMigrateLayouts()} className="ml-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#0B2240] text-[#0B2240] dark:text-white">Copy browser layouts as drafts</button>}
+                {databaseMode && <button type="button" disabled={Boolean(busyAction)} onClick={() => void handleMigrateLayouts()} className="ml-2 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border border-[#0B2240] text-[#0B2240] dark:text-white">{busyAction === 'migrate' ? 'Copying layouts…' : 'Copy browser layouts as drafts'}</button>}
               </div>
             </div>
           )}
-          {mode === 'manage' && <ManageRegistryPanel />}
+          {mode === 'manage' && <ManageRegistryPanel onBusyChange={setManageBusy} />}
         </div>
 
-        <div className="px-6 py-4 border-t border-[#E2E8F0] dark:border-[#1E3A5F] bg-[#F8FAFC] dark:bg-[#071120] flex items-center justify-end gap-3">
+        <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-6 py-4 dark:border-[#1E3A5F] dark:bg-[#071120]">
+          <ActionFeedback className="mb-2" pending={busyAction ? ({ club: 'Adding club…', campus: 'Adding school…', associate: 'Updating club association…', import: 'Importing registry data…', migrate: 'Copying layouts…' })[busyAction] : undefined} message={!busyAction ? error || successMsg : undefined} error={Boolean(error)} />
+          <div className="flex items-center justify-end gap-3">
           <button
             type="button"
+            disabled={drawerBusy}
             onClick={onClose}
             className="px-4 py-2 rounded-lg text-xs font-semibold text-[#475569] dark:text-slate-300 hover:text-[#1E293B] dark:hover:text-white transition-colors"
           >
@@ -462,13 +479,15 @@ export function AddEntityDrawer({
           {mode !== 'associate' && mode !== 'manage' && (
             <button
               type="submit"
+              disabled={Boolean(busyAction)}
               form={mode === 'club' ? 'add-club-form' : 'add-campus-form'}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#8B1E24] text-white hover:bg-[#A61C24] transition-colors"
             >
               {mode === 'club' ? <Plus className="w-3.5 h-3.5" /> : <Check className="w-3.5 h-3.5" />}
-              <span>{mode === 'club' ? 'Add Club' : 'Add School'}</span>
+              <span>{busyAction === 'club' ? 'Adding club…' : busyAction === 'campus' ? 'Adding school…' : mode === 'club' ? 'Add Club' : 'Add School'}</span>
             </button>
           )}
+          </div>
         </div>
       </div>
     </div>

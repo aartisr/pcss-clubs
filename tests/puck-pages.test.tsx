@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { Render } from '@measured/puck';
+import { Puck, Render } from '@measured/puck';
 import type { Data } from '@measured/puck';
 import { INITIAL_CAMPUSES, INITIAL_CLUBS, createDefaultPuckData } from '../src/data/registry';
 import { puckConfig } from '../src/puck/puck.config';
@@ -18,6 +18,7 @@ import { PublicPageRenderer } from '../src/puck/PublicPageRenderer';
 import { PioneerImage } from '../src/components/PioneerImage';
 import { ClubDirectoryCard } from '../src/components/directory/ClubDirectoryCard';
 import { arrangeDirectoryClubs } from '../src/puck/directoryClubList';
+import { EditorSaveAction } from '../src/components/EditorSaveAction';
 
 const pages: PageReference[] = [
   { kind: 'home' },
@@ -274,6 +275,31 @@ describe('Puck is the page model for every public route', () => {
 });
 
 describe('Puck layout persistence', () => {
+  it('replaces the misleading Publish button with an explicit save action and pending state', () => {
+    const config = { components: {} };
+    const data = { root: { props: {} }, content: [] };
+    const renderAction = (databaseMode: boolean, pending: boolean) => renderToStaticMarkup(
+      <Puck config={config} data={data} overrides={{ headerActions: () => <EditorSaveAction databaseMode={databaseMode} pending={pending} onSave={async () => {}} /> }} />
+    );
+    const publishButton = (html: string) => [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(([button]) => button.includes('Publish to site'))?.[0] ?? '';
+    const draft = renderAction(true, false);
+    assert.match(draft, /Save draft/);
+    assert.match(draft, /Publish to site/);
+    assert.match(publishButton(draft), /disabled=""/);
+    assert.doesNotMatch(draft, />Publish</);
+    assert.match(renderAction(false, false), /Save changes/);
+    const saving = renderAction(true, true);
+    assert.match(saving, /Save draft/);
+    assert.match(saving, /disabled=""/);
+    const admin = renderToStaticMarkup(
+      <Puck config={config} data={data} overrides={{ headerActions: () => <EditorSaveAction databaseMode pending={false} onSave={async () => {}} onPublish={() => {}} /> }} />
+    );
+    assert.match(admin, /Save draft/);
+    assert.match(admin, /Publish to site/);
+    assert.doesNotMatch(publishButton(admin), /disabled=""/);
+    assert.doesNotMatch(admin, />Publish</);
+  });
+
   it('round trips independent layouts for all page kinds and resets one page without touching another', () => {
     const storage = makeStorage();
     for (const page of pages) {

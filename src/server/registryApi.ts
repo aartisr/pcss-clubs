@@ -38,7 +38,7 @@ export async function registryHandler(request: Request): Promise<Response> {
       return Response.json({code:'UNAVAILABLE',error:'Public rebuild hook is not configured.'},{status:503,headers});
     }
     const result = await registry.command(command,editor.sub,editor.admin,request.headers.get('idempotency-key') || undefined);
-    const publicChange = command.action.startsWith('publish') || command.action.startsWith('archive') || (['updateSchool','updateClub','moveClub'].includes(command.action) && typeof result==='object' && result !== null && 'status' in result && result.status==='published');
+    const publicChange = command.action.startsWith('publish') || (command.action.startsWith('archive') && typeof result==='object' && result !== null && 'wasPublished' in result && result.wasPublished===true) || (['updateSchool','updateClub','moveClub'].includes(command.action) && typeof result==='object' && result !== null && 'status' in result && result.status==='published');
     if (publicChange && process.env.VERCEL_ENV === 'production' && process.env.REGISTRY_PUBLICATION_ENABLED === 'true') {
       const rebuilt = await triggerRebuild(headers);
       if (!rebuilt.ok) return Response.json({...result as object,rebuildPending:true},{status:202,headers});

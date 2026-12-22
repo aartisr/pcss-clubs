@@ -3,7 +3,7 @@ import type { Club } from '../data/registry';
 import { fetchClubPage, type ClubPage } from '../data/registryApi';
 import type { DirectoryClubList } from '../puck/directoryClubList';
 
-type Filters = { campusSlugs?: string[]; category?: string; day?: string; query?: string; ids?: string[]; excludeIds?: string[] };
+type Filters = { campusSlugs?: string[]; category?: string; day?: string; query?: string; ids?: string[]; excludeIds?: string[]; status?: 'archived' };
 type State = { key: string; items: Club[]; nextCursor: string | null; loading: boolean; error: string };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -15,6 +15,7 @@ function queryFor(filters: Filters, limit: number, cursor?: string): URLSearchPa
   if (filters.query?.trim()) query.set('q', filters.query.trim());
   if (filters.ids?.length) query.set('ids', filters.ids.join(','));
   if (filters.excludeIds?.length) query.set('excludeIds', filters.excludeIds.join(','));
+  if (filters.status) query.set('status', filters.status);
   if (cursor) query.set('cursor', cursor);
   return query;
 }
