@@ -15,7 +15,7 @@ import { SiteShell } from '../components/SiteShell';
 import { SaveClubButton } from '../components/SaveClubButton';
 import { PUBLIC_CONTENT_INDEXABLE } from '../data/publication';
 import { usePageMetadata } from '../hooks/usePageMetadata';
-import { useSharedLayout } from '../hooks/useSharedLayout';
+import { usePublishedLayout } from '../hooks/usePublishedLayout';
 import { DATABASE_REGISTRY, fetchClubDetail } from '../data/registryApi';
 import { usePagedClubs } from '../hooks/usePagedClubs';
 
@@ -92,7 +92,7 @@ export function ClubSitePage({
     if (DATABASE_REGISTRY && club && campus) return createDefaultPuckData(club,campus);
     return getPuckLayout(resolvedCampus, resolvedClub);
   }, [resolvedCampus, resolvedClub, getPuckLayout, club, campus]);
-  const shared = useSharedLayout(club && resolvedCampus && resolvedClub ? {kind:'club',campusSlug:resolvedCampus,clubSlug:resolvedClub} : null,puckData);
+  const shared = usePublishedLayout(club && resolvedCampus && resolvedClub ? {kind:'club',campusSlug:resolvedCampus,clubSlug:resolvedClub} : null,puckData);
   const layoutError = shared.error;
 
   // Quick cross-campus sibling links (e.g. PCSS I Robotics <-> PCSS II Robotics)
