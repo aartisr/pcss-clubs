@@ -25,7 +25,24 @@ MSG
   exit 1
 fi
 
-if ! pg_isready -h "$HOST" -p "$PORT" >/dev/null 2>&1; then
+ready() { pg_isready -h "$HOST" -p "$PORT" >/dev/null 2>&1; }
+
+# A running local server can take a moment to answer after startup. Avoid
+# trying to start the same data directory again during that window.
+for _ in 1 2 3; do
+  ready && break
+  sleep 1
+done
+
+if ! ready; then
+  for data in "${PGDATA:-}" /opt/homebrew/var/postgresql@* /opt/homebrew/var/postgres /usr/local/var/postgresql@* /usr/local/var/postgres; do
+    if [ -n "$data" ] && [ -f "$data/PG_VERSION" ] && [ -f "$data/postmaster.pid" ]; then
+      echo "PostgreSQL has a server PID file in $data, but $HOST:$PORT is unreachable from this shell." >&2
+      pg_isready -h "$HOST" -p "$PORT" >&2 || true
+      echo "Check LOCAL_DB_PORT and local network access. If the server is stopped, inspect the PID file before restarting it." >&2
+      exit 1
+    fi
+  done
   echo "PostgreSQL is not running; starting it..."
   started=0
   if command -v brew >/dev/null; then
@@ -45,10 +62,10 @@ if ! pg_isready -h "$HOST" -p "$PORT" >/dev/null 2>&1; then
     exit 1
   fi
   for _ in $(seq 1 30); do
-    pg_isready -h "$HOST" -p "$PORT" >/dev/null 2>&1 && break
+    ready && break
     sleep 1
   done
-  pg_isready -h "$HOST" -p "$PORT" >/dev/null 2>&1 || { echo "PostgreSQL did not become ready." >&2; exit 1; }
+  ready || { echo "PostgreSQL did not become ready." >&2; exit 1; }
 fi
 
 PSQL=(psql -h "$HOST" -p "$PORT" -U "$DB_USER" -v ON_ERROR_STOP=1)
