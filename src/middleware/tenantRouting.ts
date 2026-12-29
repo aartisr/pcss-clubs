@@ -8,7 +8,7 @@ export interface ResolvedTenant {
 
 export const PORTAL_BASE_DOMAIN = 'pcssclubs.org';
 
-const RESERVED_SUBDOMAINS = new Set(['www', 'portal', 'app', 'localhost', '127']);
+const RESERVED_SUBDOMAINS = new Set(['www', 'portal', 'app', 'staging', 'localhost', '127']);
 
 /**
  * Generic multi-tenant hostname & path resolver supporting:

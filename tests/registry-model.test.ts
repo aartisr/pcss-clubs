@@ -10,6 +10,7 @@ import { SCHOOL_FIELDS, CLUB_FIELDS } from '../src/components/RegistryFields';
 import { SCHOOL_EDITABLE_KEYS, CLUB_EDITABLE_KEYS, editableRegistryDraft } from '../src/shared/registryEditableFields';
 import { createRegistrySnapshot, parseRegistrySnapshot } from '../src/data/registrySnapshot';
 import { refreshSeedClubDetails } from '../src/data/registryMigrations';
+import { resolveTenantFromRequest } from '../src/middleware/tenantRouting';
 
 const schoolInput: Omit<Campus, 'id' | 'subdomain'> = {
   slug: 'north-campus', name: 'North Campus', shortName: 'North', city: 'North, MA',
@@ -26,6 +27,15 @@ function clubInput(campusSlug: string): Omit<Club, 'id' | 'subdomain'> {
 }
 
 describe('plug-and-play school and club records', () => {
+  it('opens the directory on the staging host while preserving campus routes', () => {
+    assert.equal(resolveTenantFromRequest('staging.pcssclubs.org', '/', undefined, ['pcss1']).mode, 'root');
+    assert.deepEqual(
+      resolveTenantFromRequest('staging.pcssclubs.org', '/campus/pcss1', undefined, ['pcss1']),
+      { mode: 'campus', campusSlug: 'pcss1', source: 'path', hostname: 'staging.pcssclubs.org' },
+    );
+    assert.equal(resolveTenantFromRequest('pcss1.pcssclubs.org', '/', undefined, ['pcss1']).campusSlug, 'pcss1');
+  });
+
   it('refreshes the saved PCSS II Robotics sample while preserving edited fields', () => {
     const current = INITIAL_CLUBS.find((club) => club.id === 'club-pcss2-robotics');
     assert.ok(current);
