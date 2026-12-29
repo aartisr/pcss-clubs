@@ -2,6 +2,8 @@
 
 The portal supports a shared OIDC broker (`OIDC_IDENTITY_SOURCE=broker`) and a direct provider (`direct`) for compatibility. Use [central login setup](central-login-setup.md) for the current broker procedure. Each environment needs its own confidential client, exact `/api/auth/callback` URI, `OIDC_APP_ORIGIN`, and session secret. Keep credentials in server environment variables, never `VITE_` variables.
 
+The known `auth.pcssclubs.org` issuer always uses broker request parameters, even if an older deployment omits or mis-scopes `OIDC_IDENTITY_SOURCE`. Set the variable to `broker` in Vercel anyway and redeploy after changes. Direct-provider mode remains available for other issuers.
+
 | Person | Access |
 | --- | --- |
 | Visitor | Public directory, pages, and Support without sign-in |

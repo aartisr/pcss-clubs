@@ -26,7 +26,9 @@ export function getAuthConfig(env: NodeJS.ProcessEnv = process.env): AuthConfig 
   if (key.length !== 32) throw new Error('OIDC_SESSION_SECRET must contain 32 random bytes encoded as base64url.');
   const clientAuthMethod = env.OIDC_CLIENT_AUTH_METHOD ?? 'post';
   if (clientAuthMethod !== 'post' && clientAuthMethod !== 'basic') throw new Error('OIDC_CLIENT_AUTH_METHOD must be post or basic.');
-  const identitySource = env.OIDC_IDENTITY_SOURCE ?? 'direct';
+  // This issuer is the PCSS broker. Never send direct-provider parameters to it,
+  // even when an older deployment omitted or mis-scoped OIDC_IDENTITY_SOURCE.
+  const identitySource = issuerUrl.hostname === 'auth.pcssclubs.org' ? 'broker' : env.OIDC_IDENTITY_SOURCE ?? 'direct';
   if (identitySource !== 'direct' && identitySource !== 'broker') throw new Error('OIDC_IDENTITY_SOURCE must be direct or broker.');
   if (identitySource === 'broker' && clientAuthMethod !== 'post') throw new Error('The PCSS auth broker requires OIDC_CLIENT_AUTH_METHOD=post.');
   const requiredHostedDomain = env.OIDC_REQUIRED_HOSTED_DOMAIN?.trim().toLowerCase() || undefined;

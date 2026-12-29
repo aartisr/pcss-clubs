@@ -77,6 +77,8 @@ test('config requires a strong session secret and explicit editor policy', () =>
   assert.equal(config?.allowAll, false);
   assert.deepEqual(config?.allowedEmails, []);
   assert.equal(getAuthConfig({ ...base, OIDC_ISSUER: 'http://localhost:4000', OIDC_IDENTITY_SOURCE: 'broker', OIDC_SESSION_SECRET: Buffer.alloc(32, 1).toString('base64url') } as NodeJS.ProcessEnv)?.identitySource, 'broker');
+  assert.equal(getAuthConfig({ ...base, OIDC_ISSUER: 'https://auth.pcssclubs.org', OIDC_IDENTITY_SOURCE: 'direct', OIDC_SESSION_SECRET: Buffer.alloc(32, 1).toString('base64url') } as NodeJS.ProcessEnv)?.identitySource, 'broker');
+  assert.equal(getAuthConfig({ ...base, OIDC_ISSUER: 'https://auth.pcssclubs.org', OIDC_SESSION_SECRET: Buffer.alloc(32, 1).toString('base64url') } as NodeJS.ProcessEnv)?.identitySource, 'broker');
   assert.throws(() => getAuthConfig({ ...base, OIDC_IDENTITY_SOURCE: 'broker', OIDC_CLIENT_AUTH_METHOD: 'basic', OIDC_SESSION_SECRET: Buffer.alloc(32, 1).toString('base64url') } as NodeJS.ProcessEnv));
 });
 
