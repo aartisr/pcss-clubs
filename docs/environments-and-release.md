@@ -17,6 +17,8 @@ The repository builds a Vite site for Vercel. `main` is the intended production 
 
 The Production build now fails early unless `VITE_REGISTRY_BACKEND=database`, `VITE_PUBLIC_ENV=production`, `DATABASE_URL` is a PostgreSQL URL, and the publication flags agree. If publication is enabled, it also requires administrator subject IDs and an HTTPS deploy hook. The separate sign-in preflight requires valid OIDC settings. The build applies pending registry migrations before generating pages. `DATABASE_URL_DIRECT` is preferred for that step; if provided, it must target the same database and role as `DATABASE_URL`. Review and seed approved content separately; the build does not seed or publish records.
 
+For the initial production registry, `node --import tsx scripts/seed-production-robotics.ts` reports what it would do without writing. `npm run db:seed:production` inserts only published PCSS II — Saugus and PCSS II Robotics, with their meeting days and routes, if every application table is empty and the registry revision is zero. On a populated database it reports the existing schools and clubs and changes nothing. The Robotics advisor and student leader in the built-in record are labeled sample values; verify them before public approval. Seeding is a separate operator action, never part of a Vercel build.
+
 ## Staging acceptance
 
 - Verify direct loads of home, campus, club, credits, editor, My space, and Support. Test narrow layouts, keyboard navigation, and the browser console.

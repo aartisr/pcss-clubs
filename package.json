@@ -26,6 +26,7 @@
     "db:migrate": "node --import tsx scripts/migrate-registry.ts",
     "db:local": "bash scripts/local-db.sh",
     "db:seed": "node --import tsx scripts/seed-registry.ts",
+    "db:seed:production": "node --import tsx scripts/seed-production-robotics.ts --apply",
     "test:db": "node --import tsx --test tests/registry-db.test.ts",
     "bench:registry": "node --import tsx scripts/benchmark-registry.ts"
   },
@@ -43,6 +44,7 @@
     "vite": "6.4.6"
   },
   "devDependencies": {
+    "@neondatabase/serverless": "^1.2.2",
     "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/pg": "^8.23.1",
