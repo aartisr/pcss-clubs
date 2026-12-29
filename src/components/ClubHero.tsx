@@ -4,7 +4,7 @@ import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { PioneerImage } from './PioneerImage';
 import { safeContentUrl } from '../shared/safeContentUrl';
 import { usePageScope } from '../puck/PageScope';
-import { EXTERNAL_CLUB_SITES } from '../data/externalClubSites';
+import { clubSiteKey, externalClubSiteUrl } from '../data/externalClubSites';
 import { useClubSiteAvailability } from '../hooks/useClubSiteAvailability';
 
 export interface ClubHeroCta {
@@ -82,9 +82,9 @@ export function ClubHero({
   children,
 }: ClubHeroProps) {
   const { page } = usePageScope();
-  const externalClubId = page.kind === 'club' ? `club-${page.campusSlug}-${page.clubSlug}` : undefined;
-  const externalSite = externalClubId ? EXTERNAL_CLUB_SITES[externalClubId] : undefined;
-  const siteStatus = useClubSiteAvailability(externalClubId);
+  const externalSiteKey = page.kind === 'club' ? clubSiteKey(page.campusSlug, page.clubSlug) : undefined;
+  const externalSiteUrl = externalClubSiteUrl(externalSiteKey, typeof window === 'undefined' ? undefined : window.location.hostname);
+  const siteStatus = useClubSiteAvailability(externalSiteKey);
   const resolvedPrimary: ClubHeroCta | undefined =
     primaryCta ??
     (primaryCtaLabel
@@ -111,8 +111,8 @@ export function ClubHero({
   const secondaryButtonClass =
     'site-action inline-flex max-w-full items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-semibold text-center break-words border border-white/30 text-white hover:bg-white/10 transition-colors';
 
-  const websiteAction = externalSite && (siteStatus === 'available' ? (
-    <a href={`${externalSite.url}/?sso=1`} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
+  const websiteAction = externalSiteUrl && (siteStatus === 'available' ? (
+    <a href={`${externalSiteUrl}/?sso=1`} target="_blank" rel="noopener noreferrer" className={secondaryButtonClass}>
       Visit club website <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
       <span className="sr-only">(opens in new tab)</span>
     </a>
@@ -121,7 +121,7 @@ export function ClubHero({
       {siteStatus === 'checking' ? 'Checking website…' : 'Club website unavailable'}
     </button>
   ));
-  const websiteStatusMessage = externalSite && (siteStatus === 'unavailable'
+  const websiteStatusMessage = externalSiteUrl && (siteStatus === 'unavailable'
       ? 'We could not reach the club website. Please try again later.'
       : '');
 

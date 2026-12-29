@@ -1,5 +1,5 @@
 import { jsonResponse } from './http.js';
-import { EXTERNAL_CLUB_SITES, type ExternalClubSite } from '../data/externalClubSites.js';
+import { EXTERNAL_CLUB_SITES, externalClubSiteUrl, type ExternalClubSite } from '../data/externalClubSites.js';
 
 type SiteFetch = typeof fetch;
 
@@ -10,12 +10,13 @@ export async function clubSiteStatusHandler(
 ): Promise<Response> {
   if (request.method !== 'GET') return new Response(null, { status: 405, headers: { Allow: 'GET' } });
 
-  const clubId = new URL(request.url).searchParams.get('clubId') || '';
-  if (!Object.hasOwn(sites, clubId)) return jsonResponse({ available: false, status: 'unknown' }, 404);
-  const site = sites[clubId];
+  const requestUrl = new URL(request.url);
+  const siteKey = requestUrl.searchParams.get('siteKey') || '';
+  if (!Object.hasOwn(sites, siteKey)) return jsonResponse({ available: false, status: 'unknown' }, 404);
+  const siteUrl = externalClubSiteUrl(siteKey, requestUrl.hostname, sites)!;
   let available = false;
   try {
-    const response = await fetchSite(site.url, {
+    const response = await fetchSite(siteUrl, {
       method: 'GET',
       redirect: 'manual',
       signal: AbortSignal.timeout(3000),

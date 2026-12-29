@@ -98,6 +98,11 @@ describe('Puck is the page model for every public route', () => {
     assert.match(html, /View club/);
     assert.match(html, /<button[^>]*disabled=""[^>]*>Checking club website…/);
     assert.doesNotMatch(html, /href="https:\/\/pcssii\.robotics\.pcssclubs\.org"/);
+    const databaseClub = { ...club, id: '00000000-0000-4000-8000-000000000001' };
+    const databaseHtml = renderToStaticMarkup(
+      <MemoryRouter><ClubDirectoryCard club={databaseClub} campus={INITIAL_CAMPUSES.find((item) => item.slug === 'pcss2')} canSave={false} saved={false} onToggleSaved={() => {}} /></MemoryRouter>
+    );
+    assert.match(databaseHtml, /Checking club website…/);
   });
 
   it('renders a legacy saved image with its available WebP asset', () => {

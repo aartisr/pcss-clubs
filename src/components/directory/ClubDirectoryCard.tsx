@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, ArrowUpRight, Calendar } from 'lucide-react';
 import { CAMPUS_THEME_TOKENS, type Campus, type Club } from '../../data/registry';
-import { EXTERNAL_CLUB_SITES } from '../../data/externalClubSites';
+import { clubSiteKey, externalClubSiteUrl } from '../../data/externalClubSites';
 import { useClubSiteAvailability } from '../../hooks/useClubSiteAvailability';
 import { buildClubPath } from '../../middleware/tenantRouting';
 import { PioneerImage } from '../PioneerImage';
@@ -17,8 +17,9 @@ type ClubDirectoryCardProps = {
 
 export function ClubDirectoryCard({ club, campus, canSave, saved, onToggleSaved }: ClubDirectoryCardProps) {
   const clubPath = buildClubPath(club.campusSlug, club.slug);
-  const externalSite = EXTERNAL_CLUB_SITES[club.id];
-  const siteStatus = useClubSiteAvailability((club as typeof club & {legacyId?:string}).legacyId || club.id);
+  const externalSiteKey = clubSiteKey(club.campusSlug, club.slug);
+  const externalSiteUrl = externalClubSiteUrl(externalSiteKey, typeof window === 'undefined' ? undefined : window.location.hostname);
+  const siteStatus = useClubSiteAvailability(externalSiteKey);
   const campusTextClass = (campus && CAMPUS_THEME_TOKENS[campus.themeColor]?.textClass) || 'text-[#0B2240]';
 
   return (
@@ -48,8 +49,8 @@ export function ClubDirectoryCard({ club, campus, canSave, saved, onToggleSaved 
           <Link to={clubPath} className="inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-xs font-semibold text-[#0B2240] transition-colors hover:text-[#8B1E24] dark:text-[#93C5FD] dark:hover:text-[#FCA5A5]">
             View club <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
-          {externalSite && (siteStatus === 'available' ? (
-            <a href={`${externalSite.url}/?sso=1`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[#8B1E24] underline-offset-2 hover:underline focus-visible:underline dark:text-[#FCA5A5]" aria-label={`Visit ${club.name} website (opens in new tab)`}>
+          {externalSiteUrl && (siteStatus === 'available' ? (
+            <a href={`${externalSiteUrl}/?sso=1`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center gap-1 whitespace-nowrap text-xs font-semibold text-[#8B1E24] underline-offset-2 hover:underline focus-visible:underline dark:text-[#FCA5A5]" aria-label={`Visit ${club.name} website (opens in new tab)`}>
               Visit club website <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </a>
           ) : (
