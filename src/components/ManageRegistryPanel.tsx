@@ -2,7 +2,7 @@ import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useRegistry } from '../context/RegistryContext';
 import { type Campus, type Club } from '../data/registry';
-import { sendRegistryCommand } from '../data/registryApi';
+import { fetchArchivedSchools, sendRegistryCommand } from '../data/registryApi';
 import { normalizeSlug } from '../data/registryModel';
 import { buildCampusPath, buildClubPath } from '../middleware/tenantRouting';
 import { usePagedClubs } from '../hooks/usePagedClubs';
@@ -43,13 +43,8 @@ export function ManageRegistryPanel({ onBusyChange }: { onBusyChange?: (busy: bo
   useEffect(() => {
     if (!databaseMode || !showArchived || kind !== 'school' || !isAdmin) return;
     const controller = new AbortController();
-    const params = new URLSearchParams({ view: 'schools', status: 'archived', limit: '100' });
-    void fetch(`/api/registry?${params}`, { credentials: 'same-origin', signal: controller.signal })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok) throw new Error(result.error || 'Could not load archived schools.');
-        if (!controller.signal.aborted) { setArchivedSchools(result.items ?? []); setArchivedSchoolError(''); }
-      })
+    void fetchArchivedSchools(controller.signal)
+      .then((items) => { if (!controller.signal.aborted) { setArchivedSchools(items); setArchivedSchoolError(''); } })
       .catch((error) => { if (!controller.signal.aborted) setArchivedSchoolError(error instanceof Error ? error.message : 'Could not load archived schools.'); });
     return () => controller.abort();
   }, [databaseMode, showArchived, kind, isAdmin]);

@@ -1,43 +1,230 @@
 # Pioneer Clubs
 
-### A place to find your people.
+**A place to find your people.**
 
-A club can be the start of a new skill, a friendship, or a sense of belonging. **Pioneer Clubs** is a student organization portal built for Pioneer Charter School of Science: one place to discover clubs, explore campus communities, and give each organization a page of its own.
+A club can be the start of a new skill, a friendship, or a sense of belonging. Pioneer Clubs brings that first connection closer: discover student organizations, explore campus communities, and give every club a place to share its story.
 
-This repository is a working prototype, built to grow with verified school and club information.
+Built for **Pioneer Charter School of Science** with React, TypeScript, Puck, and an optional shared PostgreSQL backend.
 
-For a plain-language view of the experience, components, and launch decisions, see the [leadership architecture diagram](docs/leadership-architecture.md).
+> **Project status:** working prototype with example content, not a declaration of production readiness. Keep publication and public indexing disabled until school content, access, and operational checks are approved. Start with the [implementation status](docs/implementation-status.md) and [release checklist](docs/environments-and-release.md).
 
-## What works today
+[Quick start](#quick-start) · [Local database](#local-database) · [Architecture](#architecture) · [Verification](#verification) · [Deployment](#deployment) · [Guides](#guides)
 
-- **Discover clubs:** Browse by campus, search by name or details, and filter by category or meeting day. Quick search and light/dark themes are included.
-- **Explore pages:** Open a campus hub or a club page with its available description, schedule, contacts, and related clubs.
-- **Shape every page:** Use Puck to edit the home, campus, credits, and club layouts. Optional blocks include announcements, leadership, achievements, photos, and resources.
-- **Grow the directory:** Add, edit, move, clone, or delete schools and clubs; import or export a registry snapshot as JSON.
-- **Prepare for publication:** The build generates route-specific HTML, structured data, `robots.txt`, and a sitemap from checked-in records in browser mode or published database records in shared mode.
-- **Get help:** The [Support Center](src/pages/SupportPage.tsx) answers common questions. Signed-in school members can send club website requests from the site when [email delivery](docs/email-provider-setup.md) is configured; no email app opens. The team still reviews every request before a page is published.
+## The experience
 
-## What is still a prototype
+| For | What the portal supports |
+| --- | --- |
+| Students | Browse campuses, search clubs, filter by category or meeting day, and explore club pages in light or dark mode. |
+| Signed-in members | Save clubs and preview a weekly schedule in My space. Favorites stay in the current browser; they do not sync across devices. |
+| Editors | Manage schools and clubs, import/export registry snapshots, and compose home, campus, club, and credits pages with Puck. |
+| Administrators | In database mode, review drafts, manage publication, and use permission-gated archive, restore, and import operations. |
+| Club organizers | Read the Support Center and, when sign-in and email are configured, submit a club website request without opening an email app. Requests still need team review. |
 
-The checked-in directory contains **two example campuses and eight example clubs**. Their details must be replaced and approved before public indexing. The [publication flag](src/data/publication.ts) is currently off: directory, campus, and club pages receive `noindex`, and only the credits page appears in the sitemap.
+### Choose the right data mode
 
-The public pages also show a small review notice with **To Be Approved** and **In Development** labels. Set `VITE_SITE_REVIEW_STATUS` to `both` (default), `approval`, `development`, or `off` for a deployment, then rebuild and redeploy. The same setting controls the client UI and generated HTML. The notice is an editorial status; it does not change the separate publication/indexing flag. Turn off each stage only when its real-world review or development work is complete.
+| | Browser mode | Database mode |
+| --- | --- | --- |
+| Best for | Exploring the prototype and its sample content | Shared editing and staging/production workflows |
+| Selection | Default when `VITE_REGISTRY_BACKEND` is not `database` | `VITE_REGISTRY_BACKEND=database` |
+| Registry and layout edits | Stored in the current browser | Stored in PostgreSQL |
+| Database setup | None | Migrations, database credentials, and editor sign-in |
+| Public directory | Checked-in example records, with browser-local edits | Published database records; unpublished seeds remain drafts |
 
-By default, registry and Puck edits save to **the current browser**. The optional [shared PostgreSQL backend](docs/registry-backend-implementation.md) stores drafts and published records across browsers. It requires migrations, database credentials, and an authorized OIDC sign-in; it has not been deployed to Neon by this repository change. The [central login setup](docs/central-login-setup.md) connects this portal to the shared login service; the [club site guide](docs/connect-club-sites-to-central-login.md) covers separately deployed sites. `pcssclubs.org` is the configured production URL; this README does not imply the site is already live there.
+Switching modes does not automatically move all browser-local edits into PostgreSQL. Use the documented [registry import and layout migration workflows](docs/registry-backend-implementation.md).
 
-## Run and verify
+## Quick start
 
-Use Node.js 22. The repository uses public npm package metadata and contains no private registry URL or credentials.
+**Prerequisites:** Node.js **22.x** and npm. PostgreSQL is optional for browser-mode exploration. Run these commands from the repository root:
 
 ```bash
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. Run `npm run build` for type checks, Puck and registry tests, generated-page checks, and bundle budgets.
+Open **http://localhost:3000**. Without database-mode configuration, the directory uses the checked-in sample records. Editing and member-only features require the appropriate [central login configuration](docs/central-login-setup.md).
 
-## Deploy and extend
+If an existing local environment selects database mode, complete the setup below rather than expecting the browser-mode samples.
 
-The project is configured for a Vercel Vite deployment from `dist`. The [docs index](docs/README.md) links the current setup, architecture, status, and release guides.
+## Local database
+
+Use your **native PostgreSQL installation, not Docker**. The helper uses Bash and includes macOS Homebrew/Postgres.app discovery; on other systems, make PostgreSQL tools available on `PATH` and start the server yourself.
+
+### 1. Install PostgreSQL if needed
+
+Skip this step if PostgreSQL is already installed. On macOS, use Homebrew:
+
+```bash
+brew install postgresql@16
+```
+
+Or install [Postgres.app](https://postgresapp.com). The project does not install database software automatically: if required tools are missing, the helper prints instructions and exits.
+
+### 2. Start, migrate, and seed
+
+After `npm ci`, run:
+
+```bash
+npm run db:local
+```
+
+The [local database helper](scripts/local-db.sh):
+
+1. Connects to `127.0.0.1:5432` using your operating-system username as the PostgreSQL role.
+2. Attempts to start an installed Homebrew service if needed, with a `pg_ctl` fallback for an existing data directory.
+3. Creates `pcss_clubs` if it does not exist.
+4. Applies pending versioned migrations and inserts missing sample schools and clubs as **drafts**.
+5. Prints the connection URLs for your local environment.
+
+**Safe to rerun:** existing records and edits are preserved. The helper does not reset or publish records, modify environment files, or stop PostgreSQL afterward. It targets the local server, not a Neon URL from your environment files.
+
+### 3. Connect the app
+
+Add or update these entries in your untracked `.env.local`, using the actual URLs printed by the helper. Replace `<your-local-user>` with your PostgreSQL role:
+
+```dotenv
+VITE_REGISTRY_BACKEND=database
+DATABASE_URL=postgresql://<your-local-user>@127.0.0.1:5432/pcss_clubs
+DATABASE_URL_DIRECT=postgresql://<your-local-user>@127.0.0.1:5432/pcss_clubs
+REGISTRY_PUBLICATION_ENABLED=false
+VITE_REGISTRY_PUBLICATION_ENABLED=false
+```
+
+Keep your existing OIDC settings; do not overwrite the rest of the file. Database credentials, OIDC secrets, administrator subjects, and deployment hooks are server-only. **Never prefix a secret with `VITE_`: those values are exposed to the browser.**
+
+Start or restart the development server after configuration changes:
+
+```bash
+npm run dev
+```
+
+### 4. Check the result
+
+- Open **http://localhost:3000** and sign in as an authorized editor to inspect and edit seeded drafts.
+- A second `npm run db:local` should report no newly inserted seed records unless samples are missing.
+- Signed-out visitors see only published records. An empty public directory after seeding is expected; **do not enable publication just to make sample data visible**.
+- Database failures produce an error rather than silently switching to browser-local records.
+
+For publishing, administrator permissions, and migration details, use the [shared backend guide](docs/registry-backend-implementation.md).
+
+### Connection options
+
+| Variable | Default | Use |
+| --- | --- | --- |
+| `LOCAL_DB_USER` | Operating-system username | Connect as another PostgreSQL role |
+| `LOCAL_DB_PORT` | `5432` | Target another local port |
+| `LOCAL_DB_NAME` | `pcss_clubs` | Use another local database |
+| `PGPASSWORD` | Unset | Supply a password when local authentication requires one |
+| `PGDATA` | Discovered Homebrew data directory | Point the `pg_ctl` fallback at an existing cluster |
+
+For example:
+
+```bash
+LOCAL_DB_USER=postgres LOCAL_DB_PORT=5433 LOCAL_DB_NAME=pcss_clubs_dev npm run db:local
+```
+
+An already running server must listen on the selected port. The role needs access to the `postgres` database and permission to create the target database if it is missing. Supply passwords through your local environment, not committed files or command examples. **The helper prints password-bearing URLs when `PGPASSWORD` is set; treat its output as sensitive.**
+
+### Troubleshooting
+
+| Symptom | Next step |
+| --- | --- |
+| PostgreSQL tools are missing | Install PostgreSQL and make `psql`, `pg_isready`, and, for automatic startup, `pg_ctl` available. |
+| Automatic startup fails | Start Postgres.app or your PostgreSQL service manually, then rerun the helper. For Homebrew: `brew services start postgresql@16`, substituting your installed version. |
+| Role or authentication error | Set `LOCAL_DB_USER` to an existing role and provide `PGPASSWORD` if required. |
+| Wrong server or port | Check which local instance is running, then set `LOCAL_DB_PORT` and use the matching URLs in `.env.local`. |
+| Public directory is empty after seeding | Seeds are drafts. Inspect them as an authorized editor. |
+| Editing or sign-in is unavailable | Follow [central login setup](docs/central-login-setup.md); creating a database does not grant editor access. |
+| Changes still appear browser-local | Confirm `VITE_REGISTRY_BACKEND=database` and restart the app. |
+
+## Architecture
+
+The app separates public browsing, editing, API contracts, and persistence:
+
+```text
+Browser: React + TypeScript + Tailwind CSS
+  |-- Public pages and lightweight Puck renderers
+  |-- Lazy-loaded editor and optional features
+  `-- Shared clients and hooks
+         |
+         v
+HTTP handlers: Express locally / Vercel functions when deployed
+  |-- OIDC sessions and server-side authorization
+  |-- Registry validation, commands, and publication
+  `-- Page layout service and email providers
+         |
+         v
+Storage ports: RegistryStore + PageLayoutStore
+         |
+         v
+PostgreSQL: native local server or Neon
+```
+
+Browser mode keeps registry/layout edits in browser storage instead of the shared database. Saved clubs remain browser-local in either mode.
+
+| Location | Responsibility |
+| --- | --- |
+| [src/components/](src/components/) and [src/pages/](src/pages/) | Reusable UI and route-level experiences |
+| [src/hooks/](src/hooks/), [src/context/](src/context/), and [src/data/](src/data/) | Client state, data contracts, transports, and sample content |
+| [src/puck/](src/puck/) | Page model, editor blocks, and public rendering |
+| [src/server/](src/server/) and [api/](api/) | Services, adapters, authorization, and deployment entry points |
+| [db/migrations/](db/migrations/) | Versioned PostgreSQL schema |
+| [scripts/](scripts/) and [tests/](tests/) | Database operations, build tooling, and verification |
+
+Public database browsing uses bounded reads; editor workflows can still load a complete draft. Route-level code splitting and a bundle budget guard the public load path, but they are not production latency guarantees. See [modularity and performance](docs/modularity-and-performance-review.md) for boundaries, measurements, and remaining limits.
+
+## Verification
+
+| Command | What it checks or does |
+| --- | --- |
+| `npm run lint` | TypeScript checking |
+| `npm test` | Application tests |
+| `npm run check:functions` | Function compilation and runtime tests |
+| `npm run build` | Configuration preflights, type checks, app/function tests, production build, generated-page checks, and bundle budgets |
+| `npm run db:local` | Start local PostgreSQL if needed, migrate, and seed missing records |
+| `npm run db:migrate` | Apply migrations using exported `DATABASE_URL_DIRECT`, falling back to `DATABASE_URL` |
+| `npm run db:seed` | Insert missing draft seed records using the same URL precedence |
+| `npm run test:db` | PostgreSQL integration tests when `TEST_DATABASE_URL` is set; otherwise tests are skipped |
+| `npm run bench:registry` | Registry benchmark against a disposable test database |
+
+**Database commands can write data.** Set `TEST_DATABASE_URL` only to a disposable, migrated database. The benchmark additionally requires a database name containing `test`; never point either command at staging or production data.
+
+**A database-mode build also applies pending migrations** before generating public pages from published records. Verify the target environment before running it. The build does not seed or publish records. Standalone migration and seed commands need exported connection variables; use `npm run db:local` for the combined local workflow.
+
+## Deployment
+
+The deployment target is **Vercel**, using Node.js 22, `npm ci --include=dev`, `npm run build`, and the `dist` output directory. Local development uses Express; deployed API routes use Vercel functions.
+
+Keep local, staging, and production database credentials and OIDC clients separate. For Neon, request traffic uses a pooled `DATABASE_URL`; migrations and seeding prefer the matching direct `DATABASE_URL_DIRECT`.
+
+Before a production release:
+
+1. Replace example school/club details and media with approved content.
+2. Verify school-member, editor, administrator, and denied-account flows on the actual host.
+3. Validate draft saves, publication, rebuild failure/retry, and database backup/restore.
+4. Review generated pages and indexing settings before enabling public discovery.
+
+The checked-in content is illustrative, and its [verification flag](src/data/publication.ts) is off. Database-mode indexing additionally depends on production/publication configuration. `VITE_SITE_REVIEW_STATUS` controls the visible editorial notice (`both`, `approval`, `development`, or `off`); hiding it **does not** enable publication or indexing.
+
+`pcssclubs.org` is the configured production URL, not proof of a verified deployment. Use the [environment and release guide](docs/environments-and-release.md) as the release checklist.
+
+## Guides
+
+| I want to... | Start here |
+| --- | --- |
+| Understand the product without reading code | [Pioneer Clubs at a glance](docs/leadership-architecture.md) |
+| See what is implemented and what remains | [Implementation status](docs/implementation-status.md) |
+| Configure PostgreSQL, Neon, migrations, or publication | [Shared registry backend](docs/registry-backend-implementation.md) |
+| Set up portal authentication | [Authentication](docs/authentication.md) and [central login setup](docs/central-login-setup.md) |
+| Connect a separately deployed club site | [Club site login](docs/connect-club-sites-to-central-login.md) |
+| Enable club website request emails | [Email provider setup](docs/email-provider-setup.md) |
+| Extend page blocks and layouts | [Puck architecture](docs/puck-architecture.md) |
+| Understand reuse boundaries and performance limits | [Modularity and performance](docs/modularity-and-performance-review.md) |
+| Find the rest of the documentation | [Documentation index](docs/README.md) |
+
+## Contributing
+
+Keep changes focused, reuse existing component and service boundaries, and add tests for changed behavior. Keep the Puck editor off the initial public load path. Never commit credentials or use real student/member data in fixtures. Run the relevant checks above and the full build before proposing a release.
+
+## Credits
 
 Begun by [Aarti S Ravikumar](https://ai-aarti.com) of [PCSS II](https://saugus.pioneercss.org) in service of the PCSS club community. The [credits page](credits/index.html) recognizes everyone whose confirmed work helps it grow.

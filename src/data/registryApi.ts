@@ -1,3 +1,4 @@
+import { fetchJson } from './httpClient';
 import type { Campus, Club } from './registry';
 
 export const DATABASE_REGISTRY = Boolean(import.meta.env && import.meta.env.VITE_REGISTRY_BACKEND === 'database');
@@ -6,11 +7,15 @@ export type RegistryResponse = { campuses: Versioned<Campus>[]; clubs: Versioned
 export type RegistryBootstrap = { campuses: Versioned<Campus>[]; categories: string[]; revision: number };
 export type ClubPage = { items: Versioned<Club>[]; nextCursor: string | null };
 
-async function readRegistry<T>(params: URLSearchParams, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(`/api/registry?${params}`, { signal });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'Could not load the directory.');
-  return body as T;
+/** Single JSON transport for the registry endpoint: one place for parsing and error mapping. */
+async function requestRegistry<T>(params: URLSearchParams | null, fallback: string, init: RequestInit = {}): Promise<T> {
+  const { ok, body } = await fetchJson<T & { error?: string }>(params ? `/api/registry?${params}` : '/api/registry', init);
+  if (!ok) throw new Error(body?.error || fallback);
+  return (body ?? {}) as T;
+}
+
+function readRegistry<T>(params: URLSearchParams, signal?: AbortSignal): Promise<T> {
+  return requestRegistry<T>(params, 'Could not load the directory.', { signal });
 }
 
 export function fetchRegistryBootstrap(signal?: AbortSignal): Promise<RegistryBootstrap> {
@@ -33,22 +38,24 @@ export async function fetchLegacyClubIds(ids: string[]): Promise<Record<string,s
   return result.ids;
 }
 
-export async function fetchRegistry(): Promise<RegistryResponse> {
-  const response = await fetch('/api/registry');
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'Could not load the shared directory.');
-  return body as RegistryResponse;
+export function fetchRegistry(): Promise<RegistryResponse> {
+  return requestRegistry(null, 'Could not load the shared directory.');
 }
-export async function sendRegistryCommand<T>(command: Record<string, unknown>): Promise<T> {
-  const response = await fetch('/api/registry', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type':'application/json', 'Idempotency-Key':crypto.randomUUID() }, body: JSON.stringify(command) });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'Could not save directory change.');
-  return body as T;
+
+export function sendRegistryCommand<T>(command: Record<string, unknown>): Promise<T> {
+  return requestRegistry<T>(null, 'Could not save directory change.', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
+    body: JSON.stringify(command),
+  });
 }
 
 export async function fetchRegistryPermissions(): Promise<{ admin: boolean }> {
-  const response = await fetch('/api/registry?view=permissions', { credentials: 'same-origin', cache: 'no-store' });
-  const body = await response.json();
-  if (!response.ok) throw new Error(body.error || 'Could not load registry permissions.');
+  const body = await requestRegistry<{ admin?: boolean }>(new URLSearchParams({ view: 'permissions' }), 'Could not load registry permissions.', { credentials: 'same-origin', cache: 'no-store' });
   return { admin: body.admin === true };
+}
+
+export async function fetchArchivedSchools(signal?: AbortSignal): Promise<Versioned<Campus>[]> {
+  const body = await requestRegistry<{ items?: Versioned<Campus>[] }>(new URLSearchParams({ view: 'schools', status: 'archived', limit: '100' }), 'Could not load archived schools.', { credentials: 'same-origin', signal });
+  return body.items ?? [];
 }

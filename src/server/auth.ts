@@ -1,3 +1,4 @@
+import { jsonResponse } from './http.js';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import * as oidc from 'openid-client';
 import { safeReturnTo } from '../shared/authReturn.js';
@@ -79,7 +80,7 @@ function flowCookie(config: AuthConfig, flows: Transaction[]): string {
 }
 
 function json(data: object, status = 200): Response {
-  return Response.json(data, { status, headers: { 'Cache-Control': 'no-store', Vary: 'Cookie' } });
+  return jsonResponse(data, status, { Vary: 'Cookie' });
 }
 
 function recordAuthFailure(action: 'start' | 'callback', phase: string, error?: unknown): void {

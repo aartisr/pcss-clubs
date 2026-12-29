@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { fetchJson } from '../data/httpClient';
 import { EXTERNAL_CLUB_SITES, type ClubSiteStatus } from '../data/externalClubSites';
 
 export function useClubSiteAvailability(clubId: string | undefined): ClubSiteStatus {
@@ -9,9 +10,8 @@ export function useClubSiteAvailability(clubId: string | undefined): ClubSiteSta
     if (!site || !clubId) return;
     const controller = new AbortController();
     setStatus('checking');
-    fetch(`/api/club-site-status?clubId=${encodeURIComponent(clubId)}`, { signal: controller.signal })
-      .then(async (response) => response.ok ? await response.json() as { status?: ClubSiteStatus } : null)
-      .then((result) => { if (!controller.signal.aborted) setStatus(result?.status === 'available' ? 'available' : 'unavailable'); })
+    fetchJson<{ status?: ClubSiteStatus }>(`/api/club-site-status?clubId=${encodeURIComponent(clubId)}`, { signal: controller.signal })
+      .then(({ ok, body }) => { if (!controller.signal.aborted) setStatus(ok && body?.status === 'available' ? 'available' : 'unavailable'); })
       .catch(() => { if (!controller.signal.aborted) setStatus('unavailable'); });
     return () => controller.abort();
   }, [clubId, site]);

@@ -1,3 +1,4 @@
+import { fetchJson } from '../data/httpClient';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 export interface ClubSiteRequestInput {
@@ -29,9 +30,8 @@ export function useClubSiteRequest() {
   const checkAvailability = useCallback(async () => {
     setAvailability('checking');
     try {
-      const response = await fetch('/api/club-site-requests', { cache: 'no-store' });
-      const result = await response.json();
-      setAvailability(response.ok && result?.available === true ? 'available' : 'unavailable');
+      const { ok, body } = await fetchJson<{ available?: boolean }>('/api/club-site-requests', { cache: 'no-store' });
+      setAvailability(ok && body?.available === true ? 'available' : 'unavailable');
     } catch { setAvailability('unavailable'); }
   }, []);
   useEffect(() => { void checkAvailability(); }, [checkAvailability]);
@@ -44,15 +44,14 @@ export function useClubSiteRequest() {
     const fingerprint = JSON.stringify(input);
     if (attempt.current?.fingerprint !== fingerprint) attempt.current = { fingerprint, submissionId: crypto.randomUUID() };
     try {
-      const response = await fetch('/api/club-site-requests', {
+      const { status, body: result } = await fetchJson('/api/club-site-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({ ...input, submissionId: attempt.current.submissionId }),
       });
-      const result: unknown = await response.json().catch(() => null);
-      const data = result && typeof result === 'object' ? result as Record<string, unknown> : {};
-      if (response.status === 202 && typeof data.requestId === 'string' && data.notificationStatus === 'accepted') {
+      const data = result ?? {};
+      if (status === 202 && typeof data.requestId === 'string' && data.notificationStatus === 'accepted') {
         setReference(data.requestId);
       } else {
         const code = String(data.code || '');

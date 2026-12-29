@@ -1,3 +1,4 @@
+import { jsonResponse } from './http.js';
 import { createHmac } from 'node:crypto';
 import { getAuthConfig, schoolMemberSession } from './auth.js';
 import { getEmailSettings } from './email/config.js';
@@ -11,10 +12,10 @@ const statuses = ['approved', 'seeking-approval', 'unsure'];
 type Fields = { clubName: string; campusSlug: string; clubStatus: ClubSiteRequestDraft['clubStatus']; advisorName: string; purpose: string; submissionId: string };
 
 function reply(status: number, data: object, retryAfterSeconds?: number): Response {
-  return Response.json(data, { status, headers: {
-    'Cache-Control': 'no-store', Vary: 'Cookie, Origin',
+  return jsonResponse(data, status, {
+    Vary: 'Cookie, Origin',
     ...(retryAfterSeconds ? { 'Retry-After': String(retryAfterSeconds) } : {}),
-  } });
+  });
 }
 
 async function readJson(request: Request): Promise<unknown> {
