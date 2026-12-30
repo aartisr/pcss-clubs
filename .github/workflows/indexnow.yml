@@ -1,0 +1,25 @@
+name: Submit published URLs to IndexNow
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Published host to submit
+        required: true
+        type: choice
+        options:
+          - pages
+          - main
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/submit-indexnow.mjs --site "${{ inputs.site }}" --apply
