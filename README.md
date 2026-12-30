@@ -230,3 +230,7 @@ Keep changes focused, reuse existing component and service boundaries, and add t
 ## Credits
 
 Begun by [Aarti S Ravikumar](https://ai-aarti.com) of [PCSS II](https://saugus.pioneercss.org) in service of the PCSS club community. The [credits page](credits/index.html) recognizes everyone whose confirmed work helps it grow.
+
+## Authorship and AI acknowledgment
+
+The original idea, direction, design, and responsibility for Pioneer Clubs belong to [**Aarti S Ravikumar**](https://ai-aarti.com/). AI tools assisted with development, testing, documentation, and refinement. The project's decisions and accountability remain with its author.
