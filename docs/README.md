@@ -1,16 +1,16 @@
 # Documentation
 
-Start with [current status](implementation-status.md) and the [release checklist](environments-and-release.md).
+Start with [architecture](architecture.md) for the product and component map, then [current status and release](environments-and-release.md) for what is still required before launch.
 
-| Need | Guide |
+The [main website](https://pcssclubs.org/) hosts the club directory. The [GitHub Pages guide](https://aartisr.github.io/pcss-clubs/) and [project wiki](https://github.com/aartisr/pcss-clubs/wiki) introduce the repository and link back to it. Their source lives in `pages/` and `wiki/`; `.github/workflows/pages.yml` publishes the Pages guide from `main`.
+
+| Task | Guide |
 | --- | --- |
-| Local PostgreSQL, Neon, migrations, publication, and API | [Shared registry backend](registry-backend-implementation.md) |
-| School/club schema and CRUD contract | [Database and CRUD plan](school-club-database-and-crud-plan.md) |
-| Puck layout model and extension | [Puck pages](puck-architecture.md) |
-| Reuse boundaries and measurements | [Modularity and performance](modularity-and-performance-review.md) |
-| Portal sign-in | [Authentication](authentication.md) and [central login setup](central-login-setup.md) |
-| Independent club site sign-in | [Club site login](connect-club-sites-to-central-login.md) |
-| Request email | [Email provider setup](email-provider-setup.md) |
-| Nontechnical overview | [Pioneer Clubs at a glance](leadership-architecture.md) |
+| PostgreSQL, Neon, migrations, registry API, and publication | [Registry backend](registry-backend-implementation.md) |
+| Portal sign-in, permissions, and broker configuration | [Central login setup](central-login-setup.md) |
+| Independent club login and directory links | [Club site integration](connect-club-sites-to-central-login.md) |
+| Club website request email | [Email provider setup](email-provider-setup.md) |
+| Staging, production, and recovery checks | [Environments and release](environments-and-release.md) |
+| School administration proposal | [Email draft](email.md) |
 
-The detailed database plan is retained as an implementation contract. Other guides describe current behavior or steps to operate it; historical audits and superseded research have been removed.
+The architecture guide includes the current data model, Puck page routes, interaction feedback, and performance boundaries. Operational guides describe implemented routes and settings; the superseded database proposal and dated audit pages have been retired.

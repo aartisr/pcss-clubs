@@ -4,6 +4,19 @@ This guide connects this portal to a shared OIDC login service. The broker signs
 
 The portal code supports this integration through `OIDC_IDENTITY_SOURCE=broker`. The broker must be running and must have a matching client registration before sign-in can work. A dedicated portal client is required for staging and production. The broker's built-in `robotics` fixture can be used for a portal-only local smoke test because its registered callback and logout URI match the portal's default local origin; do not use that fixture outside local development.
 
+## Portal permissions and security
+
+| Person | Access |
+| --- | --- |
+| Visitor | Public directory, pages, and Support |
+| Verified school member | My space, browser-local saved clubs and schedule preview, and configured club website requests |
+| Approved editor | Member access plus protected Puck and registry editing |
+| Registry administrator | Editor access plus publication, archive/restore, and import when explicitly allowlisted |
+
+`/api/auth/session` reports server-derived roles and capabilities. The portal checks school membership separately from `OIDC_ALLOWED_EMAILS` and `OIDC_ALLOWED_SUBJECTS`; `OIDC_REGISTRY_ADMIN_SUBJECTS` is a further allowlist for database administration. `OIDC_EDIT_POLICY=authenticated` grants editor access to every accepted account, so use it only if that is the intended policy. Server endpoints check permission on every protected write; a hidden button is not an access control.
+
+The portal uses Authorization Code with PKCE, state, nonce, validated identity claims, and an encrypted HttpOnly session cookie. Each environment needs its own confidential client, exact callback, `OIDC_APP_ORIGIN`, and session secret. Keep credentials in server variables, never `VITE_` variables. Direct-provider mode remains available for other issuers, but the known `auth.pcssclubs.org` issuer uses broker request parameters even if an older deployment omitted `OIDC_IDENTITY_SOURCE`. Set it to `broker` and redeploy anyway.
+
 ## 1. Choose the exact addresses
 
 Use one stable browser address for each service. The examples below assume:
@@ -205,6 +218,6 @@ To roll back, restore the portal's previous direct OIDC issuer, client credentia
 | Logout stops at broker with an error | Register the exact portal root (`https://pcssclubs.org/` or local equivalent) as a broker logout URI for this client. |
 | Local discovery or token exchange rejects HTTP | Use `http://localhost:4000`, not a non-local HTTP host. Production requires HTTPS. |
 
-For the portal's session and permission model, see [authentication.md](authentication.md). For broker protocol and client operations, use the auth service's own documentation.
+For broker protocol and client operations, use the auth service's own documentation.
 
 For separately deployed club websites, follow [Connect individual club sites to central login](connect-club-sites-to-central-login.md). Portal-owned club pages already use the portal's client and session.

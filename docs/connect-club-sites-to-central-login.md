@@ -179,4 +179,12 @@ For a two-site local test, run the club on port 3000 and this portal on port 300
 | Shared logout returns an error | The club root is missing from the broker client's registered logout URIs, or it differs by scheme/host/trailing slash. |
 | Local broker rejects HTTP issuer | Club's OIDC library still enforces HTTPS for localhost; enable its documented local-only insecure-request option. |
 
-See [portal broker setup](central-login-setup.md). A directory link to an independent site does not configure that site's login. For the PCSS II Robotics link, deploy its approved HTTPS homepage, then confirm `/api/club-site-status?siteKey=pcss2%2Frobotics` returns `available: true`; the portal enables the link after its server can reach that page. See [club website links](club-website-links.md) for staging and production destinations.
+See [portal broker setup](central-login-setup.md). A directory link to an independent site does not configure that site's login.
+
+## Directory links to independent sites
+
+The directory card and club page use the same opt-in configuration in `src/data/externalClubSites.ts`. Add a record keyed by public campus and club slugs, such as `pcss2/robotics`, with an approved production URL and, when applicable, a staging URL. Clubs without a record have no website action. Database UUIDs and legacy IDs do not affect the lookup.
+
+On `staging.pcssclubs.org` and its subdomains, the portal chooses the staging URL; elsewhere it chooses the production URL. Both link locations use the same destination and add `?sso=1` for the club site's sign-in handoff. The action stays disabled while the portal checks availability or when the destination cannot be reached. `/api/club-site-status?siteKey=pcss2%2Frobotics` fetches only configured URLs, follows no redirects, and requires a successful HTML response within three seconds; a result may be cached for one minute.
+
+For PCSS II Robotics, configure DNS and HTTPS for both `pcssii.robotics.pcssclubs.org` and `pcssii.robotics.staging.pcssclubs.org` on the club site's hosting project. Check the status endpoint on each portal hostname; `status: available` means the corresponding link can activate. A working link does not establish club login by itself; the club still needs the dedicated broker client and site-side flow described above.

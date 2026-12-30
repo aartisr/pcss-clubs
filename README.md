@@ -6,9 +6,9 @@ A club can be the start of a new skill, a friendship, or a sense of belonging. P
 
 Built for **Pioneer Charter School of Science** with React, TypeScript, Puck, and an optional shared PostgreSQL backend.
 
-> **Project status:** working prototype with example content, not a declaration of production readiness. Keep publication and public indexing disabled until school content, access, and operational checks are approved. Start with the [implementation status](docs/implementation-status.md) and [release checklist](docs/environments-and-release.md).
+> **Project status:** working prototype with example content, not a declaration of production readiness. Keep publication and public indexing disabled until school content, access, and operational checks are approved. Start with the [current status and release checklist](docs/environments-and-release.md).
 
-[Quick start](#quick-start) · [Local database](#local-database) · [Architecture](#architecture) · [Verification](#verification) · [Deployment](#deployment) · [Guides](#guides)
+[Main website](https://pcssclubs.org/) · [GitHub Pages guide](https://aartisr.github.io/pcss-clubs/) · [Project wiki](https://github.com/aartisr/pcss-clubs/wiki) · [Quick start](#quick-start) · [Guides](#guides)
 
 ## The experience
 
@@ -170,7 +170,7 @@ Browser mode keeps registry/layout edits in browser storage instead of the share
 | [db/migrations/](db/migrations/) | Versioned PostgreSQL schema |
 | [scripts/](scripts/) and [tests/](tests/) | Database operations, build tooling, and verification |
 
-Public database browsing uses bounded reads; editor workflows can still load a complete draft. Route-level code splitting and a bundle budget guard the public load path, but they are not production latency guarantees. See [modularity and performance](docs/modularity-and-performance-review.md) for boundaries, measurements, and remaining limits.
+Public database browsing uses bounded reads; editor workflows can still load a complete draft. Route-level code splitting and a bundle budget guard the public load path, but they are not production latency guarantees. See [architecture and performance](docs/architecture.md) for boundaries, measurements, and remaining limits.
 
 ## Verification
 
@@ -211,14 +211,14 @@ The checked-in content is illustrative, and its [verification flag](src/data/pub
 
 | I want to... | Start here |
 | --- | --- |
-| Understand the product without reading code | [Pioneer Clubs at a glance](docs/leadership-architecture.md) |
-| See what is implemented and what remains | [Implementation status](docs/implementation-status.md) |
+| Understand the product and components | [Architecture](docs/architecture.md) |
+| See what is implemented and what remains | [Current status and release guide](docs/environments-and-release.md) |
 | Configure PostgreSQL, Neon, migrations, or publication | [Shared registry backend](docs/registry-backend-implementation.md) |
-| Set up portal authentication | [Authentication](docs/authentication.md) and [central login setup](docs/central-login-setup.md) |
+| Set up portal authentication | [Central login setup and permissions](docs/central-login-setup.md) |
 | Connect a separately deployed club site | [Club site login](docs/connect-club-sites-to-central-login.md) |
 | Enable club website request emails | [Email provider setup](docs/email-provider-setup.md) |
-| Extend page blocks and layouts | [Puck architecture](docs/puck-architecture.md) |
-| Understand reuse boundaries and performance limits | [Modularity and performance](docs/modularity-and-performance-review.md) |
+| Extend page blocks and layouts | [Architecture](docs/architecture.md#puck-pages-and-extension) |
+| Understand reuse boundaries and performance limits | [Architecture](docs/architecture.md#feedback-and-performance-rules) |
 | Find the rest of the documentation | [Documentation index](docs/README.md) |
 
 ## Contributing

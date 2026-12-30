@@ -2,6 +2,10 @@
 
 The repository builds a Vite site for Vercel. `main` is the intended production branch; use a fixed staging host and a separate Preview deployment for each change. These environments have not all been verified from this workspace.
 
+## Current status
+
+The portal is a working prototype ready for staging validation, not a school-approved production release. Public directory routes, search, saved clubs, weekly preview, Support, Puck pages, PostgreSQL-backed drafts, version checks, archive/restore, and administrator publication exist. Saved clubs remain browser-local. Club website requests can send email when configured, but there is no durable request queue. Checked-in school and club facts and media need school verification. Real deployed member/editor/denied-account login, Neon backup recovery, publication and rebuild, accessibility, email delivery, and latency still require checks on the target environment. Keep publication and public indexing disabled until those gates are satisfied.
+
 | Environment | Data and identity | Indexing |
 | --- | --- | --- |
 | Local | Local PostgreSQL and local broker/client | Off |
@@ -30,4 +34,4 @@ For the initial production registry, `node --import tsx scripts/seed-production-
 
 Promote the reviewed commit through a protected `main` pull request with passing CI and school content approval. Run the same route and account checks on the production host. Record the deployment, approver, and observed results. If a release fails, roll back the Vercel deployment and handle database recovery separately; a site rollback does not undo database writes. Keep publication and indexing closed until all relevant checks pass.
 
-Current code and outstanding work are summarized in [implementation status](implementation-status.md). The database guide covers migrations, Neon URLs, and publication behavior; the [performance review](modularity-and-performance-review.md) records measured limits.
+The [database guide](registry-backend-implementation.md) covers migrations, Neon URLs, and publication behavior. [Architecture](architecture.md) records component boundaries and local performance measurements.
