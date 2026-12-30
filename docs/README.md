@@ -4,6 +4,8 @@ Start with [architecture](architecture.md) for the product and component map, th
 
 The [main website](https://pcssclubs.org/) hosts the club directory. The [GitHub Pages guide](https://aartisr.github.io/pcss-clubs/) and [project wiki](https://github.com/aartisr/pcss-clubs/wiki) introduce the repository and link back to it. Their source lives in `pages/` and `wiki/`; `.github/workflows/pages.yml` publishes the Pages guide from `main`.
 
+To update the wiki after editing `wiki/*.md`, run `bash scripts/publish-wiki.sh` with GitHub push access. It copies the tracked pages to the separate wiki repository and leaves unrelated wiki pages alone. GitHub Pages updates automatically when `pages/` changes reach `main`.
+
 | Task | Guide |
 | --- | --- |
 | PostgreSQL, Neon, migrations, registry API, and publication | [Registry backend](registry-backend-implementation.md) |
