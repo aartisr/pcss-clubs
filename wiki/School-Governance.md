@@ -2,7 +2,7 @@
 
 Project created by [Aarti S Ravikumar](https://ai-aarti.com/).
 
-**[Return to the main Pioneer Clubs website](https://pcssclubs.org/)** for the official public directory. This page explains the project's review controls and the decisions the school still needs to make.
+**[Return to the main Pioneer Clubs website](https://pcssclubs.org/)** for the portal directory. This page explains the project's review controls and the decisions the school still needs to make before treating its records as official.
 
 ## Who can do what?
 
@@ -19,7 +19,7 @@ Server routes check these permissions on protected writes. School membership alo
 
 1. **Confirm facts.** The club and school verify name, advisor, student lead, meeting details, images, and website ownership.
 2. **Prepare a draft.** An approved editor updates the registry record or the club page. Saving a draft does not change the public version.
-3. **Review and publish.** An allowlisted administrator checks the change and publishes when the environment's publication gate is enabled.
+3. **Review and publish.** A school-designated, allowlisted administrator checks the change and publishes when the environment's publication gate is enabled. The software checks the allowlist; it does not require a second person to approve the draft.
 4. **Review continuity.** When a mentor or student lead leaves, verify a successor and whether the club is still active. If it is no longer valid, archive the directory record rather than leaving stale information public.
 5. **Review the independent site.** Remove departed editors on that site. If the site's approved owner leaves, use administrator-reviewed recovery to transfer its login client; this handoff is currently manual.
 

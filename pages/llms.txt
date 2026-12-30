@@ -10,4 +10,4 @@ Created by Aarti S Ravikumar: https://ai-aarti.com/
 - Source repository: https://github.com/aartisr/pcss-clubs
 - Release status: https://github.com/aartisr/pcss-clubs/blob/main/docs/environments-and-release.md
 
-The project is a working prototype. Club facts and publication require school review. The project guide is separate from the live directory.
+The project is a working prototype. Club facts and publication require school review. The project guide is separate from the portal directory; its content may be empty or illustrative until approval.

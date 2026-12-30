@@ -52,7 +52,7 @@ To add a page type, extend the page reference, paths, defaults, validation, bloc
 
 Long-running actions show pending and result text beside the initiating control, preserve input after failure, block duplicate submission, and announce status to assistive technology. Save draft and publish are separate actions. Publication remains visible but disabled with a reason when the user or environment lacks permission. `ActionFeedback` is the shared result component.
 
-Keep the editor and optional dialogs on lazy routes. Keep public blocks compatible with `PublicPageRenderer`. Run `npm run build` for the public bundle budget. `npm run bench:registry` requires a disposable migrated test database. A December 2026 local 10,000-club fixture measured p95 1.6 ms for a 100-item database page and p95 63 ms for a full snapshot (4.16 MB of JSON). These are local query measurements, not deployed latency guarantees. Editor memory still grows with the full draft; a larger registry may require paged management and sparse ordering. Measure browser rendering, Neon latency, CDN behavior, and recovery on a deployed environment before claiming capacity.
+Keep the editor and optional dialogs on lazy routes. Keep public blocks compatible with `PublicPageRenderer`. Run `npm run build` for the public bundle budget. `npm run bench:registry` requires a disposable migrated test database. This repository does not retain a reproducible benchmark result, so it makes no numerical capacity or latency claim. Editor memory still grows with the full draft; a larger registry may require paged management and sparse ordering. Measure browser rendering, Neon latency, CDN behavior, and recovery on a deployed environment before claiming capacity.
 
 ## Governance and release limits
 

@@ -55,7 +55,7 @@ npm run dev
 
 The provision command prints `clientSecret` **once**. Save it in the portal's local environment file; do not commit it. If using port 3001, register both URIs with 3001 instead. Provisioning is normally a one-time operation per environment. To replace a lost secret, use the broker's `client:rotate` command rather than attempting to read it from the database.
 
-For a **portal-only local smoke test** without PostgreSQL, leave the broker on `AUTH_STORAGE=memory` and use its fixture in the portal: `OIDC_CLIENT_ID=robotics` and `OIDC_CLIENT_SECRET=local-client-secret`. This works only at `http://localhost:3000` and is the configuration in this checkout's ignored `.env.local`. The fixture resets on broker restart and must never be deployed. Switch to a dedicated client for multi-app development or any shared environment.
+For a **portal-only local smoke test** without PostgreSQL, leave the broker on `AUTH_STORAGE=memory` and use its fixture in the portal: `OIDC_CLIENT_ID=robotics` and `OIDC_CLIENT_SECRET=local-client-secret`. This fixture is registered only for `http://localhost:3000` and must never be deployed. Check your own ignored `.env.local`; its contents are not part of this repository. Switch to a dedicated client for repeatable multi-app development or any shared environment.
 
 Check the running broker:
 
@@ -107,7 +107,7 @@ The broker and portal use separate host-only cookies. Signing out of the portal 
 
 ## 5. Configure production at `auth.pcssclubs.org`
 
-There are **two Vercel projects**: the shared login service at `auth.pcssclubs.org` and this portal at `pcssclubs.org`. Configure the login service first, register the portal as its client, and then configure this portal. The portal's `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are issued by the login service; they are **not** Google credentials. The login service alone holds the upstream Google web client ID and secret.
+The deployment design uses **separate Vercel projects** for the shared login service at `auth.pcssclubs.org` and this portal at `pcssclubs.org`. Confirm the actual project and domain assignments in Vercel before following these Production steps. Configure the login service first, register the portal as its client, and then configure this portal. The portal's `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` are issued by the login service; they are **not** Google credentials. The login service alone should hold the upstream Google web client ID and secret.
 
 ### A. Configure the login service
 

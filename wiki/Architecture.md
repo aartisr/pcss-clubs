@@ -33,13 +33,13 @@ The portal and club websites do not share application cookies or client secrets.
 ```text
 Approved editor saves a draft
             ↓
-School administrator reviews and publishes
+Allowlisted registry administrator decides whether to publish
             ↓
 Published registry/page version reaches the public site
 ```
 
 In database mode, the registry and Puck layouts keep draft and public versions separate. Publication is gated by administrator permission and environment settings. Generated public pages are rebuilt after publication, so a completed database write may precede the refreshed static page. A failed rebuild needs an administrator retry.
 
-Only published registry records and page layouts appear publicly in database mode. A registry administrator must approve publication; server endpoints enforce the permissions. The detailed [architecture guide](https://github.com/aartisr/pcss-clubs/blob/main/docs/architecture.md) and [release guide](https://github.com/aartisr/pcss-clubs/blob/main/docs/environments-and-release.md) describe current limits and remaining verification.
+Only published registry records and page layouts appear publicly in database mode. Server endpoints require an allowlisted administrator for publication, but the portal does not enforce a separate second reviewer. School review is an operating process to establish before launch. The detailed [architecture guide](https://github.com/aartisr/pcss-clubs/blob/main/docs/architecture.md) and [release guide](https://github.com/aartisr/pcss-clubs/blob/main/docs/environments-and-release.md) describe current limits and remaining verification.
 
 **[Return to pcssclubs.org](https://pcssclubs.org/)** · [Wiki home](Home)

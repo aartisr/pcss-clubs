@@ -2,7 +2,7 @@
 
 Project created by [Aarti S Ravikumar](https://ai-aarti.com/).
 
-**[Browse clubs on the main website](https://pcssclubs.org/)**. An independent club website gets a directory link only when its approved URL is configured and available.
+**[Browse clubs on the main website](https://pcssclubs.org/)**. An independent club website gets a directory link when its URL is configured and the availability check succeeds. School approval of that URL is an operating step, not a check performed by the link code.
 
 ## First decide whether a separate site is needed
 

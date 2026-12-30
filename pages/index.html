@@ -98,7 +98,7 @@
         <div class="wrap">
           <p class="eyebrow">The design, without jargon</p>
           <h2>Three parts, three clear responsibilities</h2>
-          <p class="section-intro">A shared sign-in confirms who someone is. The central portal controls the official club directory. Each independent club site decides who may edit that site.</p>
+          <p class="section-intro">A shared sign-in confirms who someone is. The central portal is designed to hold the school-governed club directory. Each independent club site decides who may edit that site.</p>
           <div class="flow" role="group" aria-label="School account signs in through the shared login service; the portal manages the directory; approved club websites manage their own content and permissions">
             <div class="flow-box"><span class="flow-label">Identity</span><strong>School account</strong><small>Confirms the person</small></div>
             <span class="flow-arrow" aria-hidden="true">→</span>
@@ -107,7 +107,7 @@
             <div class="flow-box"><span class="flow-label">Applications</span><strong>Portal + club sites</strong><small>Enforce their own permissions</small></div>
           </div>
           <div class="cards two below-flow">
-            <article class="card"><h3>Official directory</h3><p>The portal stores schools, clubs, and page drafts. Public visitors see published content. Approved editors can prepare changes; an allowlisted administrator controls publication and archive actions.</p></article>
+            <article class="card"><h3>Portal directory</h3><p>In database mode, the portal stores schools, clubs, and page drafts. Public visitors see published records; until the school approves them, the public directory may be empty. Browser mode uses illustrative records. Editors can prepare changes; an allowlisted administrator controls publication.</p></article>
             <article class="card"><h3>Independent club sites</h3><p>A separate club website can use the same login service with its own client ID and secret. A shared sign-in does not grant portal administration or editing rights on another club's site.</p></article>
           </div>
           <p class="more-link">See the <a href="https://github.com/aartisr/pcss-clubs/wiki/Architecture">simple architecture walkthrough</a> or the <a href="https://github.com/aartisr/pcss-clubs/blob/main/docs/architecture.md">technical architecture guide</a>.</p>
@@ -119,7 +119,7 @@
         <h2>How an independent club site joins</h2>
         <p class="section-intro">A club page inside Pioneer Clubs already uses the portal's sign-in. These steps apply when a club has its <strong>own website and deployment</strong>.</p>
         <ol class="steps">
-          <li><div><strong>Confirm the club and hostname.</strong><p>The school verifies the club, advisor, site owner, and exact website address. A website link is added only for an approved, configured destination.</p></div></li>
+          <li><div><strong>Confirm the club and hostname.</strong><p>Before configuring a link, the school should verify the club, advisor, site owner, and exact website address. The portal checks the configured destination's availability; it does not verify school approval.</p></div></li>
           <li><div><strong>Request a separate login client.</strong><p>The owner submits the club site callback and logout URLs. A different school reviewer checks the request and hostname before approval.</p></div></li>
           <li><div><strong>Store the secret on the club server.</strong><p>After approval, the owner claims a unique client ID and one-time secret. The club uses server-side settings and its own session secret. No secret goes in browser code.</p></div></li>
           <li><div><strong>Test identity and permissions.</strong><p>Verify member, editor, denied-account, sign-out, and page-publication behavior on the actual club hostname. The club site must enforce its own editor allowlist.</p></div></li>
@@ -148,9 +148,9 @@
 
       <section class="section wrap faq" aria-labelledby="faq-title">
         <p class="eyebrow">Common questions</p><h2 id="faq-title">A few useful distinctions</h2>
-        <details><summary>Do I need a school account to browse clubs?</summary><p>No. Approved public directory and club pages are browsable without signing in. Member features and editing use school sign-in.</p></details>
+        <details><summary>Do I need a school account to browse clubs?</summary><p>No. Public directory and club pages can be browsed without signing in. They may be empty until approved records are published. Member features and editing use school sign-in.</p></details>
         <details><summary>Does signing in let me edit every club?</summary><p>No. Identity and editing permission are separate. The portal checks editor and administrator permissions on its server; independent club sites apply their own rules.</p></details>
-        <details><summary>Is this GitHub Pages site the live club directory?</summary><p>No. This is the project guide. Use <a href="https://pcssclubs.org/">pcssclubs.org</a> for the live directory and sign-in.</p></details>
+        <details><summary>Is this GitHub Pages site the club directory?</summary><p>No. This is the project guide. Use <a href="https://pcssclubs.org/">pcssclubs.org</a> for the portal directory and sign-in.</p></details>
         <details><summary>Is the project ready for school-wide publication?</summary><p>It is a working prototype. The school still needs to verify content and complete staging and production checks before broader publication. See the <a href="https://github.com/aartisr/pcss-clubs/blob/main/docs/environments-and-release.md">release checklist</a>.</p></details>
       </section>
     </main>

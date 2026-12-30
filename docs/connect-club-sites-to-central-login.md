@@ -22,8 +22,8 @@ Use a stable HTTPS origin for each deployed site. Confirm DNS and actual deploym
 | --- | --- | --- | --- | --- |
 | Portal production | `portal-prod` | `https://pcssclubs.org` | `https://pcssclubs.org/api/auth/callback` | `https://pcssclubs.org/` |
 | PCSS II Robotics production | Assigned when the approved owner requests credentials | `https://pcssii.robotics.pcssclubs.org` | `https://pcssii.robotics.pcssclubs.org/api/auth/callback` | `https://pcssii.robotics.pcssclubs.org/` |
-| Robotics local | `robotics-local` | `http://localhost:3000` | `http://localhost:3000/api/auth/callback` | `http://localhost:3000/` |
-| Portal local, when both run together | `portal-local` | `http://localhost:3001` | `http://localhost:3001/api/auth/callback` | `http://localhost:3001/` |
+| Robotics local (default port) | `robotics-local` | `http://localhost:3010` | `http://localhost:3010/api/auth/callback` | `http://localhost:3010/` |
+| Portal local (default port) | `portal-local` | `http://localhost:3000` | `http://localhost:3000/api/auth/callback` | `http://localhost:3000/` |
 
 The local IDs are examples; the ID used in the app must equal its registered ID. The production owner workflow assigns a unique club ID after request. Each client gets a **different generated secret**. Reuse neither the broker's Google credentials nor another club's client secret. Keep staging separate from production. Do not register changing preview URLs or wildcard callbacks.
 
@@ -56,23 +56,23 @@ Change the ID, name, and URLs for each additional club. For a local PostgreSQL t
 
 If that client ID is already registered, do not run provisioning again under the same ID. Confirm its registered URLs and use its existing saved secret, or rotate the secret through the broker's CLI. The ID in the table is a suggested name, not a broker-required literal.
 
-The broker's memory store has one `robotics` fixture with `local-client-secret` and the localhost:3000 callback. It is suitable only for a single local Robotics smoke test. It cannot register more local clubs and cannot test the portal and Robotics concurrently on different ports. Use PostgreSQL and separate clients for multi-site testing. The portal's current ignored `.env.local` temporarily uses that fixture for a portal-only test; replace it with a dedicated portal client when running both apps.
+The broker's memory store has development fixtures for `robotics` at localhost:3000 and `robotics-3010` at localhost:3010. They are fixed local test clients, not a way to provision new clients; their secrets must never be deployed. Use PostgreSQL and separately provisioned clients for a repeatable two-site setup or any shared environment. Do not assume a particular ignored `.env.local` exists or contains the correct credentials on another computer.
 
 For a **two-site local test**, run the broker with a local PostgreSQL database, then register both clients:
 
 ```sh
 npm run client:provision -- \
   --client-id robotics-local --display-name "Robotics local" \
-  --redirect-uri http://localhost:3000/api/auth/callback \
-  --logout-uri http://localhost:3000/
+  --redirect-uri http://localhost:3010/api/auth/callback \
+  --logout-uri http://localhost:3010/
 
 npm run client:provision -- \
   --client-id portal-local --display-name "Portal local" \
-  --redirect-uri http://localhost:3001/api/auth/callback \
-  --logout-uri http://localhost:3001/
+  --redirect-uri http://localhost:3000/api/auth/callback \
+  --logout-uri http://localhost:3000/
 ```
 
-Save each printed secret with its matching site. Run Robotics on 3000, the portal with `PORT=3001` and `OIDC_APP_ORIGIN=http://localhost:3001`, and the broker on 4000. Update the portal's ignored `.env.local` from the temporary fixture to `OIDC_CLIENT_ID=portal-local` and the newly printed **portal** secret. After adapting Robotics code in step 5, set its local client ID to `robotics-local` and its client secret to the separately printed **Robotics** secret.
+Save each printed secret with its matching site. Run Robotics on its default port 3010, the portal on its default port 3000, and the broker on port 4000. Set each app's local client ID, secret, and `OIDC_APP_ORIGIN` to match its registered callback. The current Robotics code already supports broker mode; set its `OIDC_IDENTITY_SOURCE=broker` and `OIDC_REQUIRED_EMAIL_DOMAIN` as described in its own authentication guide.
 
 ## 3. Adapt the club application's sign-in code
 
@@ -85,7 +85,7 @@ A club with no authentication code needs server-side routes equivalent to `/api/
 5. For account switching, send `prompt=login` to the broker. Its `/authorize` rejects `prompt=select_account`.
 6. For **Sign out of this club**, clear only the club's session and flow cookies. Leave the broker session active so the user can move between the portal and other clubs. If you offer a separate **Sign out of shared school login** action, send the browser to the broker's registered GET `/logout` URL; a server-side fetch cannot clear the broker's browser cookie. Broker logout does not automatically clear other clubs' local cookies.
 
-The broker issues `sub`, `name` when available, and `email` plus `email_verified` when the email scope is requested. It **does not issue Google's `hd` claim**. To restrict a club to school members, check `email_verified === true` and that the email ends with `@pioneercss.org` (or the approved school domain), and consider also setting `AUTH_ALLOWED_EMAIL_DOMAINS` on the broker. Treat the broker's `sub` as a **new identifier**; old Google `sub` values in editor allowlists will not match. Prefer an explicit verified-email or broker-subject allowlist for editors. Never set an open edit policy merely to make member login work.
+The broker issues `sub`, `name` when available, and `email` plus `email_verified` when the email scope is requested. It **does not issue Google's `hd` claim**. To restrict a club to school members, check `email_verified === true` and that the email ends with `@pioneercss.org` (or the approved school domain), and consider also setting `AUTH_ALLOWED_EMAIL_DOMAINS` on the broker. Treat the broker's `sub` as a **new identifier**; old Google subject IDs will not match. The current Robotics application grants editor access through an explicit verified-email allowlist. Another club application could implement a broker-subject allowlist, but it must enforce that server-side. Never set an open edit policy merely to make member login work.
 
 ## 4. Set the club site's environment variables
 
@@ -99,11 +99,10 @@ OIDC_CLIENT_SECRET=<secret shown once when the approved owner claims credentials
 OIDC_APP_ORIGIN=https://pcssii.robotics.pcssclubs.org
 OIDC_SESSION_SECRET=<new 32-byte base64url secret for this site>
 OIDC_ALLOWED_EMAILS=<approved Robotics editor email addresses>
-OIDC_ALLOWED_SUBJECTS=<approved broker subject IDs, if used>
 OIDC_REQUIRED_EMAIL_DOMAIN=pioneercss.org
 ```
 
-`OIDC_REQUIRED_EMAIL_DOMAIN` above is an **implementation requirement for the club**. Add the corresponding verified-email check to its code before using it. If a club app currently requires Google's `hd` claim, adapt that check for broker mode: broker tokens do not contain `hd`. The exact variable name can differ for another club app; the server-side check matters.
+The current Robotics code implements `OIDC_REQUIRED_EMAIL_DOMAIN` and the verified-email check. Another club app must implement an equivalent server-side check before relying on that setting. If a club app currently requires Google's `hd` claim, adapt that check for broker mode: broker tokens do not contain `hd`. The exact variable name can differ for another club app; the server-side check matters.
 
 Generate a separate `OIDC_SESSION_SECRET` for every site and environment:
 
@@ -136,7 +135,7 @@ const schoolEmail = Boolean(
 );
 ```
 
-Add `requiredEmailDomain` to the club's configuration and read it from `OIDC_REQUIRED_EMAIL_DOMAIN`. Check it during the callback **and** when reading a stored session, so a stale cookie cannot bypass a changed policy. This check establishes school membership; editor permission still requires the separate email or broker-subject allowlist. The broker's own `AUTH_ALLOWED_EMAIL_DOMAINS` is a second boundary, not a substitute for a club's authorization checks.
+For a new club app, add `requiredEmailDomain` to its configuration and read it from `OIDC_REQUIRED_EMAIL_DOMAIN`. Check it during the callback **and** when reading a stored session, so a stale cookie cannot bypass a changed policy. This check establishes school membership; editor permission still requires a separate server-side allowlist. Robotics currently uses verified email addresses for that list. The broker's own `AUTH_ALLOWED_EMAIL_DOMAINS` is a second boundary, not a substitute for a club's authorization checks.
 
 When building the account-switch authorization URL, send `prompt: 'login'` in broker mode. For local HTTP discovery with `openid-client` v6, the relevant call is:
 
@@ -154,7 +153,7 @@ Only allow `http://localhost` or `http://127.0.0.1` in the configuration validat
 
 Retain Authorization Code, PKCE, state, and nonce checks in any existing club application. Require the intended school-membership and editor permissions on both browser sessions and protected club API routes. The portal and each club have separate session cookies and editor lists.
 
-For a two-site local test, run the club on port 3000 and this portal on port 3001. Register **both** exact local callbacks against distinct PostgreSQL broker clients. Run the broker on port 4000.
+For a two-site local test using default ports, run Robotics on 3010 and this portal on 3000. Register **both** exact local callbacks against distinct PostgreSQL broker clients. Run the broker on 4000.
 
 ## 6. Verify each club before switching production traffic
 
@@ -174,7 +173,7 @@ For a two-site local test, run the club on port 3000 and this portal on port 300
 | `invalid_client` at token exchange | Wrong client secret, client ID/secret pair, or token auth method. The broker supports `client_secret_post`. |
 | Broker rejects account switch | Club still sends `prompt=select_account`; use `prompt=login`. |
 | Club denies every school member | Club still requires Google's `hd` claim. Check the broker's verified email domain instead. |
-| Club can log in but cannot edit | Broker subject IDs differ from Google's; update the club editor allowlist. |
+| Club can log in but cannot edit | In Robotics, check that the verified email is in `OIDC_ALLOWED_EMAILS`. Other club apps must check whichever server-side editor allowlist they implement. |
 | Local logout immediately signs the user back in | Suppress the club's automatic broker check after an explicit local sign-out. A later portal link or explicit sign-in can bypass that suppression. |
 | Shared logout returns an error | The club root is missing from the broker client's registered logout URIs, or it differs by scheme/host/trailing slash. |
 | Local broker rejects HTTP issuer | Club's OIDC library still enforces HTTPS for localhost; enable its documented local-only insecure-request option. |

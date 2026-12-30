@@ -6,7 +6,7 @@ Dear School Administration,
 
 Student clubs are most valuable when students can discover them, join them, and keep them active as leaders graduate or advisors change. Today, those tasks can become scattered across separate websites, informal lists, and individual accounts. I am proposing **Pioneer Clubs** as a school-governed directory and publishing system, paired with a shared sign-in service that can also serve clubs with their own websites.
 
-The design gives the school a clear point of control without requiring the school to write every club update. Administration governs which clubs appear in the official directory and which information becomes public. Approved editors prepare club records and pages as drafts; an authorized registry administrator publishes them. Students and mentors can maintain a club's independent website, while that website applies its own editor permissions. A school account identifies a person; it does not automatically authorize that person to edit or publish a club.
+The proposed process gives the school a clear point of control without requiring the school to write every club update. Administration would decide which clubs appear in the official directory and which information becomes public. Approved editors prepare club records and pages as drafts; an allowlisted registry administrator can publish them. The software does not require a second reviewer, so the school would need to assign and enforce that review responsibility. Students and mentors can maintain a club's independent website, while that website applies its own editor permissions. A school account identifies a person; it does not automatically authorize that person to edit or publish a club.
 
 ## The design in one view
 
