@@ -1,0 +1,14 @@
+{
+  "pages": {
+    "origin": "https://aartisr.github.io",
+    "prefix": "/pcss-clubs/",
+    "keyDirectory": "pages",
+    "sitemap": "/pcss-clubs/sitemap.xml"
+  },
+  "main": {
+    "origin": "https://pcssclubs.org",
+    "prefix": "/",
+    "keyDirectory": "public",
+    "sitemap": "/sitemap.xml"
+  }
+}
