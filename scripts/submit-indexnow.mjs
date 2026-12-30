@@ -42,16 +42,20 @@ async function get(url) {
 
 // Pages may be visible from the deployment action before the edge cache has the new key.
 let verifiedKey = false;
+let keyResponseDetails = 'no successful response';
 for (let attempt = 0; attempt < 5; attempt++) {
   try {
-    verifiedKey = (await (await get(keyLocation)).text()).trim() === key;
+    const response = await get(keyLocation);
+    const body = await response.text();
+    verifiedKey = body.trim() === key;
+    keyResponseDetails = `HTTP ${response.status}, content-type ${response.headers.get('content-type') || 'missing'}, ${body.length} characters`;
     if (verifiedKey) break;
   } catch (error) {
-    if (attempt === 4) throw error;
+    keyResponseDetails = error.message;
   }
   if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 3000));
 }
-if (!verifiedKey) throw new Error(`Published IndexNow key at ${keyLocation} does not match the local key.`);
+if (!verifiedKey) throw new Error(`Published IndexNow key at ${keyLocation} does not match the local key (${keyResponseDetails}).`);
 
 const sitemap = await (await get(config.sitemap)).text();
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1].replaceAll('&amp;', '&'));
