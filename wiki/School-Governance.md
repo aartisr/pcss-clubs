@@ -1,5 +1,7 @@
 # School governance
 
+Project created by [Aarti S Ravikumar](https://ai-aarti.com/).
+
 **[Return to the main Pioneer Clubs website](https://pcssclubs.org/)** for the official public directory. This page explains the project's review controls and the decisions the school still needs to make.
 
 ## Who can do what?

@@ -1,5 +1,7 @@
 # Getting started
 
+Project created by [Aarti S Ravikumar](https://ai-aarti.com/).
+
 **[Open the main Pioneer Clubs website](https://pcssclubs.org/)** for the public directory. These steps are for local development of the source repository.
 
 ## 1. Preview the portal

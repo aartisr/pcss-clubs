@@ -35,7 +35,7 @@ export function usePageMetadata({ title, description, canonicalPath, indexable, 
       }
       robots.content = 'noindex, follow';
     } else {
-      robots?.remove();
+      if (robots?.dataset.buildGate !== 'true') robots?.remove();
     }
   }, [title, description, canonicalPath, indexable, enabled]);
 }

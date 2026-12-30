@@ -1,5 +1,7 @@
 # Pioneer Clubs wiki
 
+Project created by [Aarti S Ravikumar](https://ai-aarti.com/).
+
 **[Visit the main Pioneer Clubs website](https://pcssclubs.org/)** to browse the live club directory. This wiki explains the project and its setup; the public directory and sign-in run on the main website.
 
 Pioneer Clubs brings school-approved club information into one directory. The portal supports campus and club pages, search, saved clubs in the current browser, and draft editing. The school controls publication of official records. Independently hosted club websites can be linked from approved directory entries and can use shared school sign-in while keeping their own editor permissions.

@@ -3,13 +3,15 @@ import { Link } from 'react-router-dom';
 import { SiteShell } from '../components/SiteShell';
 import { usePageMetadata } from '../hooks/usePageMetadata';
 import { PRIVACY_PAGE, TERMS_PAGE, type LegalPage as LegalPageData } from '../data/legalPages';
+import { PUBLIC_CONTENT_INDEXABLE } from '../data/publication';
+import { DATABASE_REGISTRY } from '../data/registryApi';
 
 export function LegalPage({ page }: { page: LegalPageData }) {
   usePageMetadata({
     title: `${page.title} | PCSS Pioneer Clubs`,
     description: page.summary,
     canonicalPath: page.path,
-    indexable: true,
+    indexable: !DATABASE_REGISTRY || PUBLIC_CONTENT_INDEXABLE,
   });
   return (
     <SiteShell>

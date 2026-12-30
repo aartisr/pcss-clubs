@@ -6,6 +6,8 @@ A club can be the start of a new skill, a friendship, or a sense of belonging. P
 
 Built for **Pioneer Charter School of Science** with React, TypeScript, Puck, and an optional shared PostgreSQL backend.
 
+Project created by [Aarti S Ravikumar](https://ai-aarti.com/).
+
 > **Project status:** working prototype with example content, not a declaration of production readiness. Keep publication and public indexing disabled until school content, access, and operational checks are approved. Start with the [current status and release checklist](docs/environments-and-release.md).
 
 [Main website](https://pcssclubs.org/) · [GitHub Pages guide](https://aartisr.github.io/pcss-clubs/) · [Project wiki](https://github.com/aartisr/pcss-clubs/wiki) · [Quick start](#quick-start) · [Guides](#guides)

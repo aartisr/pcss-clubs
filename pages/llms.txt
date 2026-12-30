@@ -1,0 +1,13 @@
+# Pioneer Clubs project guide
+
+> This is the public project guide. The main club directory and sign-in are at https://pcssclubs.org/.
+
+Created by Aarti S Ravikumar: https://ai-aarti.com/
+
+- Project guide: https://aartisr.github.io/pcss-clubs/
+- Main website: https://pcssclubs.org/
+- GitHub wiki: https://github.com/aartisr/pcss-clubs/wiki
+- Source repository: https://github.com/aartisr/pcss-clubs
+- Release status: https://github.com/aartisr/pcss-clubs/blob/main/docs/environments-and-release.md
+
+The project is a working prototype. Club facts and publication require school review. The project guide is separate from the live directory.

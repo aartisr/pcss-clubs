@@ -59,12 +59,19 @@ describe('generated public pages', () => {
     assert.equal(paths.length, 5 + manifest.schoolSlugs.length + manifest.clubPaths.length);
     for (const filename of paths) {
       const html = fs.readFileSync(path.join(dist, filename), 'utf8');
+      const head = html.slice(0, html.indexOf('</head>'));
       assert.match(html, /<main>/, filename);
       assert.match(html, /<h1>/, filename);
       assert.match(html, /<link rel="canonical" href="https:\/\/pcssclubs\.org\//, filename);
       const jsonLd = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/);
       assert.ok(jsonLd, filename);
-      assert.ok(JSON.parse(jsonLd[1])['@type'], filename);
+      const structuredData = JSON.parse(jsonLd[1]);
+      assert.ok(structuredData['@type'], filename);
+      assert.deepEqual(structuredData.creator, { '@type': 'Person', name: 'Aarti S Ravikumar', url: 'https://ai-aarti.com/' }, filename);
+      assert.match(head, /<meta name="author" content="Aarti S Ravikumar" \/>/, filename);
+      assert.match(head, /<link rel="author" href="https:\/\/ai-aarti\.com\/" \/>/, filename);
+      assert.match(html, /Created by <a href="https:\/\/ai-aarti\.com\/">Aarti S Ravikumar<\/a>/, filename);
+      if (manifest.databaseMode && !manifest.indexable) assert.match(head, /<meta name="robots" content="noindex, follow" data-build-gate="true" \/>/, filename);
       if (['credits/index.html', 'privacy/index.html', 'terms/index.html'].includes(filename) && !manifest.databaseMode) assert.doesNotMatch(html, /noindex, follow/);
       else assert.equal(html.includes('noindex, follow'), !manifest.indexable, filename);
     }
@@ -112,5 +119,19 @@ describe('generated public pages', () => {
     }
     const robots = fs.readFileSync(path.join(dist, 'robots.txt'), 'utf8');
     assert.ok(robots.includes('Sitemap: https://pcssclubs.org/sitemap.xml'));
+    const aiSummary = fs.readFileSync(path.join(dist, 'llms.txt'), 'utf8');
+    assert.ok(aiSummary.includes('Aarti S Ravikumar: https://ai-aarti.com/'));
+    assert.ok(aiSummary.includes(manifest.indexable ? 'production publication gate' : 'unapproved for public search indexing'));
+  });
+
+  it('publishes an attributable, self-canonical GitHub Pages guide and sitemap', () => {
+    const pagesRoot = path.resolve(dist, '../pages');
+    const html = fs.readFileSync(path.join(pagesRoot, 'index.html'), 'utf8');
+    const data = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)?.[1] || '{}');
+    assert.match(html, /<link rel="canonical" href="https:\/\/aartisr\.github\.io\/pcss-clubs\/" \/>/);
+    assert.match(html, /Created by <a href="https:\/\/ai-aarti\.com\/" rel="author">Aarti S Ravikumar<\/a>/);
+    assert.ok(data['@graph']?.some((item: { '@type': string; url?: string }) => item['@type'] === 'Person' && item.url === 'https://ai-aarti.com/'));
+    const sitemap = fs.readFileSync(path.join(pagesRoot, 'sitemap.xml'), 'utf8');
+    assert.match(sitemap, /<loc>https:\/\/aartisr\.github\.io\/pcss-clubs\/<\/loc>/);
   });
 });

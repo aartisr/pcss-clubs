@@ -37,6 +37,7 @@ const mayIndex = databaseMode
   : PUBLIC_CONTENT_VERIFIED;
 const dist = path.join(projectRoot, 'dist');
 const site = 'https://pcssclubs.org';
+const projectCreator = { '@type': 'Person', name: 'Aarti S Ravikumar', url: 'https://ai-aarti.com/' };
 const home = fs.readFileSync(path.join(dist, 'index.html'), 'utf8');
 const credits = fs.readFileSync(path.join(dist, 'credits/index.html'), 'utf8');
 
@@ -84,14 +85,17 @@ function decorate(
   html = replaceRequired(html, /<link rel="canonical" href="[^"]*" \/>/, `<link rel="canonical" href="${url}" />`);
   html = replaceRequired(html, /<meta property="og:url" content="[^"]*" \/>/, `<meta property="og:url" content="${url}" />`);
   if (options.structuredData) {
+    const structuredData = typeof options.structuredData === 'object' && !Array.isArray(options.structuredData)
+      ? { ...options.structuredData, creator: projectCreator }
+      : options.structuredData;
     html = replaceRequired(
       html,
       /<script type="application\/ld\+json">[\s\S]*?<\/script>/,
-      `<script type="application/ld+json">${jsonLd(options.structuredData)}</script>`,
+      `<script type="application/ld+json">${jsonLd(structuredData)}</script>`,
     );
   }
   if (options.indexable === false) {
-    html = replaceRequired(html, '</head>', '  <meta name="robots" content="noindex, follow" />\n  </head>');
+    html = replaceRequired(html, '</head>', `  <meta name="robots" content="noindex, follow"${databaseMode && !mayIndex ? ' data-build-gate="true"' : ''} />\n  </head>`);
   }
   return replaceRequired(html, '<div id="root"></div>', `<div id="root">${options.content}</div>`);
 }
@@ -116,7 +120,7 @@ function frame(content: string): string {
   const reviewNotice = reviewCopy
     ? `<aside aria-label="Project status" data-watermark="${escapeHtml(reviewCopy.watermark)}" class="site-review-notice relative overflow-hidden border-b border-[#D9E3EF] bg-[#EDF3F8] text-[#29415C] dark:border-[#25415C] dark:bg-[#102339] dark:text-slate-200"><div class="relative z-10 mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5 text-xs leading-5 sm:px-6"><div class="flex flex-wrap gap-1.5">${reviewCopy.labels.map((label) => `<span class="rounded-full border border-[#A5BACD] bg-white/80 px-2.5 py-0.5 font-bold text-[#0B2240] dark:border-[#46627E] dark:bg-[#1C3651] dark:text-white">${escapeHtml(label)}</span>`).join('')}</div><p class="max-w-2xl flex-1 basis-64 font-medium">${escapeHtml(reviewCopy.description)}</p><a href="/credits" class="font-bold text-[#0B2240] underline decoration-[#8B1E24]/50 underline-offset-4 dark:text-[#F7D46B]">About this project</a></div></aside>`
     : '';
-  return `<header><nav aria-label="Main navigation">${link('/', 'Pioneer Clubs')} · ${link('/credits', 'Credits')} · ${link('/support', 'Support Center')}</nav></header>${reviewNotice}<main>${content}</main><footer>${link('/support', 'Support Center')} · ${link('/privacy', 'Privacy Policy')} · ${link('/terms', 'Terms of Use')}</footer>`;
+  return `<header><nav aria-label="Main navigation">${link('/', 'Pioneer Clubs')} · ${link('/credits', 'Credits')} · ${link('/support', 'Support Center')}</nav></header>${reviewNotice}<main>${content}</main><footer>${link('/support', 'Support Center')} · ${link('/privacy', 'Privacy Policy')} · ${link('/terms', 'Terms of Use')} · ${link('https://aartisr.github.io/pcss-clubs/', 'Project guide')} · Created by ${link('https://ai-aarti.com/', 'Aarti S Ravikumar')}</footer>`;
 }
 
 function campusPath(campus: Campus): string {
@@ -158,16 +162,7 @@ save('index.html', decorate(home, {
     name: 'Pioneer Clubs',
     url: `${site}/`,
     description: 'Student organization portal across Pioneer Charter School of Science campuses.',
-    creator: {
-      '@type': 'Person',
-      name: 'Aarti S Ravikumar',
-      url: 'https://ai-aarti.com',
-      affiliation: {
-        '@type': 'EducationalOrganization',
-        name: 'PCSS II',
-        url: 'https://saugus.pioneercss.org',
-      },
-    },
+    creator: projectCreator,
   },
 }));
 
@@ -310,6 +305,7 @@ const sitemapPaths = mayIndex
   : databaseMode ? [] : ['/credits', '/privacy', '/terms'];
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapPaths.map((url) => `  <url><loc>${escapeHtml(`${site}${url}`)}</loc></url>`).join('\n')}\n</urlset>\n`);
 fs.writeFileSync(path.join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);
+fs.writeFileSync(path.join(dist, 'llms.txt'), `# Pioneer Clubs\n\n> Student club directory for Pioneer Charter School of Science. Public club details require school approval before indexing.\n\nProject created by Aarti S Ravikumar: https://ai-aarti.com/\n\n- Main website: ${site}/\n- Credits: ${site}/credits\n- Project guide: https://aartisr.github.io/pcss-clubs/\n- GitHub wiki: https://github.com/aartisr/pcss-clubs/wiki\n- Published URL sitemap: ${site}/sitemap.xml\n\n${mayIndex ? 'The published club pages in the sitemap have passed the production publication gate.' : 'Club listings remain unapproved for public search indexing; do not treat example club facts as verified.'}\n`);
 fs.writeFileSync(path.join(dist, 'registry-build-manifest.json'), JSON.stringify({schoolSlugs:campuses.map((item)=>item.slug),clubPaths:clubs.map((item)=>`sites/${item.campusSlug}/${item.slug}/index.html`),indexable:mayIndex,databaseMode}));
 
 console.log(`Prepared ${campuses.length} campus and ${clubs.length} club pages. Public indexing ${mayIndex ? 'enabled' : 'held until content is verified'}.`);

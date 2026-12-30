@@ -1,5 +1,7 @@
 # Independent club websites
 
+Project created by [Aarti S Ravikumar](https://ai-aarti.com/).
+
 **[Browse clubs on the main website](https://pcssclubs.org/)**. An independent club website gets a directory link only when its approved URL is configured and available.
 
 ## First decide whether a separate site is needed

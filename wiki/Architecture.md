@@ -1,5 +1,7 @@
 # Architecture
 
+Project created by [Aarti S Ravikumar](https://ai-aarti.com/).
+
 **[Visit the main Pioneer Clubs website](https://pcssclubs.org/)** to browse clubs. The wiki describes how the project is organized.
 
 ```text

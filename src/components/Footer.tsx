@@ -32,10 +32,12 @@ export function Footer() {
             <li><Link to="/support" className="hover:text-white hover:underline">Support Center</Link></li>
             <li><Link to="/privacy" className="hover:text-white hover:underline">Privacy Policy</Link></li>
             <li><Link to="/terms" className="hover:text-white hover:underline">Terms of Use</Link></li>
+            <li><a href="https://aartisr.github.io/pcss-clubs/" className="hover:text-white hover:underline">Project guide</a></li>
+            <li><a href="https://github.com/aartisr/pcss-clubs/wiki" className="hover:text-white hover:underline">Project wiki</a></li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-slate-400 sm:px-6">© {new Date().getFullYear()} Pioneer Clubs · A student-led project for PCSS</div>
+      <div className="border-t border-white/10 px-4 py-4 text-center text-xs text-slate-400 sm:px-6">© {new Date().getFullYear()} Pioneer Clubs · A student-led project created by <a href="https://ai-aarti.com/" rel="author" className="underline underline-offset-4 hover:text-white">Aarti S Ravikumar</a></div>
     </footer>
   );
 }

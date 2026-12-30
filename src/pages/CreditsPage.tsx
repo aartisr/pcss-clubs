@@ -5,6 +5,8 @@ import { SiteShell } from '../components/SiteShell';
 import { areasFromLegacyContributors, CREDIT_PAGE_COPY, defaultCreditAreas, safeCreditUrl, STUDENT_WEB_ADMIN_CREDITS_ANCHOR, STUDENT_WEB_ADMIN_NAME, type Credit, type CreditGroup, type EditableCreditArea, type LegacyContributor } from '../data/credits';
 import { usePageMetadata } from '../hooks/usePageMetadata';
 import { usePageScope } from '../puck/PageScope';
+import { PUBLIC_CONTENT_INDEXABLE } from '../data/publication';
+import { DATABASE_REGISTRY } from '../data/registryApi';
 
 interface CreditsPageProps {
   eyebrow?: string;
@@ -64,7 +66,7 @@ export function CreditsPage({ eyebrow, heading, introduction, contributorsTitle,
     enabled: !isEditing,
     title: 'Credits & Contributors | Pioneer Clubs',
     description: 'Meet the people whose work supports Pioneer Clubs, from its student beginnings to future club, mentor, IT, and school contributors.',
-    canonicalPath: '/credits', indexable: true,
+    canonicalPath: '/credits', indexable: !DATABASE_REGISTRY || PUBLIC_CONTENT_INDEXABLE,
   });
 
   const content = <main className="flex-1">
